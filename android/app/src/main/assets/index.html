@@ -1295,6 +1295,30 @@ const LS = { get(k, d) { try {
         localStorage.removeItem(k);
     }
     catch (_a) { } } };
+/* garde-fou de démarrage : si la session précédente n'a pas tenu 12 s (gel/plantage), on retire du projet Montage les clips HTML lourds (copie conservée dans wcEd_crash) */
+window.__SAFE = false;
+try {
+    if (localStorage.getItem('wcBootOK') === '0') {
+        const ed = LS.get('wcEd', null);
+        if (ed && Array.isArray(ed.clips) && ed.clips.some(c => c.type === 'html' || c.type === 'comp')) {
+            LS.set('wcEd_crash', ed);
+            ed.clips = ed.clips.filter(c => c.type !== 'html' && c.type !== 'comp');
+            LS.set('wcEd', ed);
+            window.__SAFE = true;
+        }
+    }
+    localStorage.setItem('wcBootOK', '0');
+    setTimeout(() => { try {
+        localStorage.setItem('wcBootOK', '1');
+    }
+    catch (e) { } }, 12000);
+    addEventListener('pagehide', () => { try {
+        if (Date.now() - performance.timeOrigin > 12000)
+            localStorage.setItem('wcBootOK', '1');
+    }
+    catch (e) { } });
+}
+catch (e) { }
 const gen = () => { const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 6; i++)
     s += c[Math.random() * c.length | 0]; return s; };
 const fmt = c => c ? c.slice(0, 3) + '-' + c.slice(3) : '';
@@ -2462,7 +2486,7 @@ function render() {
     $('pgS').textContent = S.blank ? '' : S.sub;
     const u = id => HF[id] && HF[id].url;
     applyLayers($('pvBox'), S.pvLayers, u, true, null);
-    applyLayers($('pgBox'), S.blank ? {} : S.layers, u, true, null);
+    applyLayers($('pgBox'), S.blank ? {} : S.layers, u, typeof HSNDF === 'function' ? !HSNDF() : true, null);
     renderLT($('pvBox'), S.pvLt);
     renderLT($('pgBox'), S.blank ? null : S.lt);
     renderTicker($('pvBox'), S.tk);
@@ -16864,7 +16888,7 @@ window.CMD_EXTRA = () => {
             return;
         const d = document.createElement('div');
         d.id = 'cuBar';
-        d.innerHTML = `<button class="cb" onclick="cuStep(-1)">◀ ${T('Précédent', 'Anterior', 'Previous')}</button><button class="cb nx" onclick="cuStep(1)">${T('SUIVANT', 'SIGUIENTE', 'NEXT')} ▶</button><button class="cb" onclick="blank()">${T('Écran noir', 'Pantalla negra', 'Black screen')}</button><div class="cr"><input id="cuRef" placeholder="${T('Aller à un verset : Jean 3:16', 'Ir a un versículo: Juan 3:16', 'Go to verse: John 3:16')}" onkeydown="if(event.key==='Enter')cuGo()"><button onclick="cuGo()">OK</button></div>`;
+        d.innerHTML = `<button class="cb" onclick="cuStep(-1)">◀ ${T('Précédent', 'Anterior', 'Previous')}</button><button class="cb nx" onclick="cuStep(1)">${T('SUIVANT', 'SIGUIENTE', 'NEXT')} ▶</button><button class="cb" onclick="blank()">${T('Écran noir', 'Pantalla negra', 'Black screen')}</button><div class="cr"><input id="cuRefOld" placeholder="${T('Aller à un verset : Jean 3:16', 'Ir a un versículo: Juan 3:16', 'Go to verse: John 3:16')}" onkeydown="if(event.key==='Enter')cuGo()"><button onclick="cuGo()">OK</button></div>`;
         tb.after(d);
     }
     window.cuStep = function (d) { const n = S.idx + d; if (!S.items.length)
@@ -16989,6 +17013,7 @@ window.CMD_EXTRA = () => {
         return; $('bref').value = v; bibleGo(); e.value = ''; };
     window.wmRun = i => { runItem(i); };
     window.wmTab = t => { TAB = t; last = ''; paint(); };
+    window.wmRefresh = () => { last = ''; paint(); };
     window.wmLt = function () { if (S.lt && S.lt.on) {
         ltHide();
         LTED = false;
@@ -17015,18 +17040,18 @@ window.CMD_EXTRA = () => {
                 return '';
             n++;
             const cur = i === PLCUR, done = PLCUR >= 0 && i < PLCUR;
-            return `<div class="it ${cur ? 'cur' : ''} ${done ? 'done' : ''}" onclick="wmRun(${i})"><span class="n">${n}</span><div><b>${esc(it.label || '')}</b><small>${cur && S.items.length > 1 ? esc(T('Verset ', 'Versículo ', 'Verse ')) + (S.idx + 1) + ' / ' + S.items.length + ' · ' + T('en cours', 'en curso', 'live') : esc(it.dur ? it.dur + ' s' : '')}</small></div></div>`;
+            return `<div class="it ${cur ? 'cur' : ''} ${done ? 'done' : ''}" onclick="wmRun(${i})"><span class="n">${n}</span>${wmThumb(it)}<div><b>${esc(it.label || '')}</b>${wmCtl(it)}<small>${cur && S.items.length > 1 ? esc(T('Verset ', 'Versículo ', 'Verse ')) + (S.idx + 1) + ' / ' + S.items.length + ' · ' + T('en cours', 'en curso', 'live') : esc(it.dur ? it.dur + ' s' : '')}</small></div></div>`;
         }).join('');
         const chips = S.items.length ? [-2, -1, 0, 1, 2].map(d => S.idx + d).filter(i => S.items[i]).map(i => `<span class="${i === S.idx ? 'on' : ''}" onclick="pick(${i});take()">${i + 1}</span>`).join('') : '';
         const rec = (typeof VH !== 'undefined' ? VH : []).slice(0, 5).map(r => `<div class="rc" onclick="$('bref').value='${esc(r).replace(/'/g, "\\'")}';bibleGo()">${esc(r)}</div>`).join('');
         const qb = (on, f, t) => `<button class="${on ? 'on' : ''}" onclick="${f}">${t}</button>`;
         return `<div id="wmB" class="col" style="flex-direction:row">
-  <div class="col L"><div class="h">${T('Programme du culte', 'Programa del culto', 'Service program')}<span>${esc(l ? l.name : '')}</span></div>${list || '<div style="color:#7f8db0;font-size:13px">—</div>'}<button class="add" onclick="try{cmdPalette()}catch(e){}">+ ${T('Ajouter (verset, chant, média)', 'Añadir (versículo, canción, medio)', 'Add (verse, song, media)')}</button></div>
+  <div class="col L"><div class="h">${T('Programme du culte', 'Programa del culto', 'Service program')}<span>${esc(l ? l.name : '')}</span></div>${list || '<div style="color:#7f8db0;font-size:13px">—</div>'}<button class="add" onclick="wmAdd()">+ ${T('Ajouter (verset, chant, média)', 'Añadir (versículo, canción, medio)', 'Add (verse, song, media)')}</button></div>
   <div class="col M"><div class="tp"><div class="a"><div class="lbl" style="color:#ff3b5c">${T('À L’ÉCRAN', 'EN PANTALLA', 'ON SCREEN')}</div><div class="scr" data-b="pgBox"></div></div><div class="b"><div class="lbl" style="color:#22c55e">${T('SUIVANT', 'SIGUIENTE', 'NEXT')}</div><div class="scr" data-b="pvBox"></div></div></div>
    <div class="bg"><button onclick="cuPrev()">◀ ${T('Précédent', 'Anterior', 'Previous')}</button><button class="go" onclick="cuNext()">${T('SUIVANT', 'SIGUIENTE', 'NEXT')} ▶</button><button onclick="blank()">${T('Écran noir', 'Pantalla negra', 'Black screen')}</button></div>
    <div class="q4">${qb((S.lt && S.lt.on) || LTED, "wmLt()", T('Titre du prédicateur', 'Título del predicador', 'Preacher title'))}${qb(S.bug && S.bug.on, "ovTog('logo')", T('Logo de l’église', 'Logo de la iglesia', 'Church logo'))}${qb(S.tk && S.tk.on, 'tkToggle()', T('Bandeau annonces', 'Banner de anuncios', 'Announcement banner'))}${qb(S.alert && S.alert.on, "ovTog('alert')", T('Alerte garderie', 'Alerta guardería', 'Nursery alert'))}</div>
    ${LTED ? `<div class="ltE"><input id="wmLtN" placeholder="${T('Nom (ex : Prophète Josias)', 'Nombre (ej.: Profeta Josías)', 'Name (e.g. Prophet Josias)')}" value="${esc(LTF.l1 || '')}" onkeydown="if(event.key==='Enter')wmLtGo()"><input id="wmLtR" placeholder="${T('Fonction (ex : Prédication)', 'Función (ej.: Predicación)', 'Role (e.g. Preaching)')}" value="${esc(LTF.l2 || '')}" onkeydown="if(event.key==='Enter')wmLtGo()"><button onclick="wmLtGo()">${T('Afficher', 'Mostrar', 'Show')}</button></div>` : ''}</div>
-  <div class="col R"><div style="font-size:15px;font-weight:700">${T('Aller à un verset', 'Ir a un versículo', 'Go to verse')}</div><input id="cuRef" placeholder="Jean 3:16" onkeydown="if(event.key==='Enter')cuGo()">${chips ? `<div class="ch">${chips}</div>` : ''}<div class="lbl" style="color:#AAB6CC;margin-top:8px">${T('RÉCENTS', 'RECIENTES', 'RECENT')}</div>${rec || '<div style="color:#7f8db0;font-size:12px">—</div>'}</div></div>`;
+  <div class="col R"><div style="font-size:15px;font-weight:700">${T('Aller à un verset', 'Ir a un versículo', 'Go to verse')}</div><input id="cuRef" placeholder="Jean 3:16" onkeydown="if(event.key==='Enter')cuGo()"><button class="vpb" onclick="vpOpen({ref:(document.querySelector('#wmB #cuRef')||{}).value})">📖 ${T('Parcourir / ajouter…', 'Explorar / añadir…', 'Browse / add…')}</button>${chips ? `<div class="ch">${chips}</div>` : ''}<div class="lbl" style="color:#AAB6CC;margin-top:8px">${T('RÉCENTS', 'RECIENTES', 'RECENT')}</div>${rec || '<div style="color:#7f8db0;font-size:12px">—</div>'}</div></div>`;
     }
     let MODE_NOW = '';
     function bodyC() {
@@ -17036,7 +17061,7 @@ window.CMD_EXTRA = () => {
         const tr = m.tr || 'fade';
         let tab = '';
         if (TAB === 'titres')
-            tab = `<div class="tc"><button onclick="ovTog('lt')" class="${S.lt && S.lt.on ? 'on' : ''}">${T('Nom + fonction', 'Nombre + función', 'Name + role')}</button><button onclick="tkToggle()" class="${S.tk && S.tk.on ? 'on' : ''}">${T('Bandeau info', 'Banner info', 'Info banner')}</button><button onclick="try{cmdPalette()}catch(e){}">${T('Verset', 'Versículo', 'Verse')}</button><button onclick="ovTog('pre')" class="${S.pre && S.pre.on ? 'on' : ''}">${T('Score / minuteur', 'Marcador / temporizador', 'Score / timer')}</button><button onclick="csvImport()">${T('Import CSV…', 'Importar CSV…', 'Import CSV…')}</button></div>`;
+            tab = `<div class="tc"><button onclick="ovTog('lt')" class="${S.lt && S.lt.on ? 'on' : ''}">${T('Nom + fonction', 'Nombre + función', 'Name + role')}</button><button onclick="tkToggle()" class="${S.tk && S.tk.on ? 'on' : ''}">${T('Bandeau info', 'Banner info', 'Info banner')}</button><button onclick="vpOpen()">${T('Verset', 'Versículo', 'Verse')}</button><button onclick="ovTog('pre')" class="${S.pre && S.pre.on ? 'on' : ''}">${T('Score / minuteur', 'Marcador / temporizador', 'Score / timer')}</button><button onclick="csvImport()">${T('Import CSV…', 'Importar CSV…', 'Import CSV…')}</button></div>`;
         else if (TAB === 'paroles')
             tab = `<div class="tc" style="grid-template-columns:repeat(4,1fr)">${S.items.length ? S.items.map((x, i) => `<button class="${i === S.idx ? 'on' : ''}" style="height:auto;min-height:58px;padding:8px;text-align:left" onclick="wmLine(${i},0)" ondblclick="wmLine(${i},1)"><b style="color:#F5B82E">${esc(x.sub || i + 1)}</b> ${esc(String(x.main).slice(0, 70))}</button>`).join('') : '<span style="color:#7f8db0;font-size:13px">' + T('Choisissez un chant : les paroles apparaissent ici (clic = Preview · double-clic = Program).', 'Elija una canción: la letra aparece aquí.', 'Pick a song: lyrics appear here (click = Preview · double-click = Program).') + '</span>'}</div>`;
         else if (TAB === 'audio')
@@ -17403,6 +17428,545 @@ catch (e) { } })();
         libOpen(false);
 }
 catch (e) { } return o.apply(this, arguments); }; })();
+/* ===== Sélecteur de versets, ajout au programme, aperçus, transport média, son régie ===== */
+(function () {
+    const T = (a, b, c) => tr3(a, b, c);
+    const css = document.createElement('style');
+    css.textContent = `
+#vpD{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99999;width:min(780px,96vw);max-height:90vh;display:flex;flex-direction:column;background:#0a1226;border:1px solid #223a68;border-radius:16px;color:#fff;font:14px Inter,system-ui,sans-serif;box-shadow:0 24px 80px #000c}
+#vpD .h{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid #16233f}#vpD .h b{flex:1;font-size:16px}
+#vpD .x{background:#16233f;border:0;color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+#vpD .bar{display:flex;gap:8px;padding:12px 16px;flex-wrap:wrap}
+#vpD input,#vpD select{height:40px;border-radius:10px;background:#111B2D;border:1px solid #223a68;color:#fff;padding:0 12px;font-size:14px}
+#vpD input.r{flex:1;min-width:180px}
+#vpD .go{background:#0878FF;border:0;color:#fff;border-radius:10px;padding:0 18px;font-weight:700;cursor:pointer}
+#vpD .l{flex:1;min-height:120px;overflow:auto;padding:0 16px 8px}
+#vpD .v{display:flex;gap:10px;padding:9px 10px;border-radius:9px;background:#111B2D;margin-bottom:5px;cursor:pointer;line-height:1.35}
+#vpD .v i{font-style:normal;font-weight:800;color:#F5B82E;min-width:26px}#vpD .v.on{background:#12356b;outline:2px solid #0878FF}
+#vpD .f{display:flex;gap:8px;padding:12px 16px;border-top:1px solid #16233f;flex-wrap:wrap;align-items:center}
+#vpD .f button{height:42px;border-radius:10px;border:0;font-weight:700;padding:0 16px;cursor:pointer;background:#16233f;color:#fff}
+#vpD .f .pv{background:#22c55e;color:#04210f}#vpD .f .pg{background:#ff3b5c}#vpD .f .ad{background:#F5B82E;color:#1a1200}
+#vpD .m{padding:20px;color:#F5B82E}#vpD .sel{flex:1;color:#AAB6CC;font-size:12px}
+#wmB .vpb{margin-top:8px;height:40px;border-radius:10px;border:1px dashed #223a68;background:#111B2D;color:#AAB6CC;cursor:pointer}
+#wmB .it .th{flex:none;width:64px;height:36px;border-radius:6px;background:#0b1b4d;overflow:hidden;display:grid;place-items:center;font-size:8px;line-height:1.1;color:#cfe0ff;text-align:center}#wmB .it .th img{width:100%;height:100%;object-fit:cover}
+#wmB .it .ct{display:flex;gap:4px;margin:3px 0}#wmB .it .ct span{border-radius:6px;background:#16233f;padding:2px 7px;font-size:12px}#wmB .it .ct span.on{background:#0878FF}
+#mTr{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:99990;display:none;align-items:center;gap:6px;background:#0a1226ee;border:1px solid #223a68;border-radius:14px;padding:8px 12px;color:#fff;font:600 13px Inter,system-ui,sans-serif;box-shadow:0 10px 40px #000a}
+#mTr.on{display:flex}#mTr button{height:36px;min-width:40px;border-radius:9px;border:0;background:#16233f;color:#fff;font-size:16px;cursor:pointer}#mTr button.on{background:#0878FF}#mTr .nm{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
+#wmC .mt .pvw2{position:absolute;left:0;top:0;right:0;bottom:0;display:grid;place-items:center;padding:6px;text-align:center;font:700 11px/1.15 Inter,sans-serif;color:#fff;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#0b1b4d,#1f4fd8 60%,#7c5cff);z-index:0}#wmC .mt .pvw2 img{max-width:60%;max-height:60%}#wmC .mt .n,#wmC .mt .t{z-index:2;position:relative}
+`;
+    document.head.appendChild(css);
+    let D = null, ST = { ref: '', a: 0, b: 0, res: null, msg: '' };
+    const bibles = () => (BV.list || []);
+    function look() {
+        const raw = ST.ref.trim();
+        ST.res = null;
+        ST.a = ST.b = 0;
+        if (!raw) {
+            ST.msg = '';
+            return;
+        }
+        const rec = BCACHE[BV.cur] || bibles()[0];
+        if (!rec) {
+            ST.msg = 'nobible';
+            return;
+        }
+        if (rec.id !== BV.cur) {
+            BV.cur = rec.id;
+            LS.set('wcBV', rec.id);
+        }
+        const r = bibleLookup(raw);
+        if (!r) {
+            ST.msg = 'badref';
+            return;
+        }
+        const chap = rec.books[r.b] && rec.books[r.b][r.c - 1];
+        if (!chap || !chap.some(Boolean)) {
+            ST.msg = 'nochap';
+            return;
+        }
+        ST.res = { rec, r, bn: bookName(rec, r.b), chap };
+        ST.msg = '';
+        if (/[:.]\d/.test(raw)) {
+            ST.a = r.v1;
+            ST.b = r.v2 > r.v1 ? Math.min(r.v2, chap.length) : r.v1;
+        }
+    }
+    function selText() {
+        const q = ST.res;
+        if (!q || !ST.a)
+            return null;
+        const rec2 = (BV.cur2 && BV.cur2 !== BV.cur) ? BCACHE[BV.cur2] : null;
+        const g = (rr, k) => rr && rr.books[q.r.b] && rr.books[q.r.b][q.r.c - 1] && rr.books[q.r.b][q.r.c - 1][k - 1];
+        let main = [], alt = [];
+        for (let k = ST.a; k <= ST.b; k++) {
+            if (q.chap[k - 1])
+                main.push(q.chap[k - 1]);
+            if (g(rec2, k))
+                alt.push(g(rec2, k));
+        }
+        return { main: main.join(' ') + (alt.length ? '\n\n' + alt.join(' ') : ''), sub: `${q.bn} ${q.r.c}:${ST.a}${ST.b > ST.a ? '-' + ST.b : ''} · ${q.rec.name}` };
+    }
+    function draw() {
+        if (!D)
+            return;
+        const bs = bibles(), q = ST.res;
+        const opts = (cur) => bs.map(b => `<option value="${esc(b.id)}" ${b.id === cur ? 'selected' : ''}>${esc(b.name)}${b.lang ? ' (' + b.lang.toUpperCase() + ')' : ''}</option>`).join('');
+        let list = '';
+        if (!bs.length)
+            list = `<div class="m">${T('Aucune Bible installée. Installez-en une (toutes langues/versions disponibles).', 'Ninguna Biblia instalada. Instale una (todos los idiomas/versiones).', 'No Bible installed. Install one (all languages/versions available).')}<div style="margin-top:10px"><button class="go" style="height:40px" onclick="vpClose();libOpen(false);openTab('bible')">📖 ${T('Télécharger des Bibles', 'Descargar Biblias', 'Download Bibles')}</button></div></div>`;
+        else if (ST.msg === 'badref')
+            list = `<div class="m">${T('Référence non reconnue. Exemples : Jean 3:16 · 1 Cor 13:4-7 · Salmos 23 · Ps 91', 'Referencia no reconocida. Ej.: Juan 3:16 · 1 Cor 13:4-7 · Salmos 23', 'Reference not recognised. E.g. John 3:16 · 1 Cor 13:4-7 · Psalm 23')}</div>`;
+        else if (ST.msg === 'nochap')
+            list = `<div class="m">${T('Chapitre introuvable dans cette version.', 'Capítulo no encontrado en esta versión.', 'Chapter not found in this version.')}</div>`;
+        else if (q)
+            list = q.chap.map((t, i) => t ? `<div class="v ${(i + 1 >= ST.a && i + 1 <= ST.b) ? 'on' : ''}" onclick="vpPick(${i + 1},event)"><i>${i + 1}</i><span>${esc(t)}</span></div>` : '').join('');
+        else
+            list = `<div class="m" style="color:#AAB6CC">${T('Tapez une référence (Jean 3:16, Ps 23, 1 Cor 13:4-7) puis Entrée.', 'Escriba una referencia (Juan 3:16, Sal 23) y Enter.', 'Type a reference (John 3:16, Ps 23) and press Enter.')}</div>`;
+        const st = selText();
+        D.innerHTML = `<div class="h"><b>📖 ${T('Choisir un verset ou une plage', 'Elegir versículo o rango', 'Pick a verse or range')}</b><button class="x" onclick="vpClose()">✕</button></div>
+  <div class="bar"><select onchange="BV.cur=this.value;LS.set('wcBV',this.value);vpSearch()" title="${T('Version / langue', 'Versión / idioma', 'Version / language')}">${opts(BV.cur)}</select>
+  <select onchange="BV.cur2=this.value;LS.set('wcBV2',this.value);vpSearch()" title="${T('2ᵉ version (affichée sous la 1re)', '2ª versión', '2nd version')}"><option value="">${T('+ 2ᵉ version', '+ 2ª versión', '+ 2nd version')}</option>${bs.map(b => `<option value="${esc(b.id)}" ${b.id === BV.cur2 ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
+  <input class="r" id="vpRef" placeholder="Jean 3:16-18" value="${esc(ST.ref)}" onkeydown="if(event.key==='Enter')vpSearch()"><button class="go" onclick="vpSearch()">${T('Chercher', 'Buscar', 'Search')}</button></div>
+  <div class="l">${list}</div>
+  <div class="f"><span class="sel">${st ? esc(st.sub) + ' — ' + T('clic = début, 2ᵉ clic = fin de plage', 'clic = inicio, 2º clic = fin', 'click = start, 2nd click = range end') : ''}</span>
+  <button class="pv" ${st ? '' : 'disabled'} onclick="vpSend(0)">→ Preview</button><button class="pg" ${st ? '' : 'disabled'} onclick="vpSend(1)">→ Program</button><button class="ad" ${st ? '' : 'disabled'} onclick="vpSend(2)">+ ${T('Programme du culte', 'Programa del culto', 'Service program')}</button>${q ? `<button onclick="vpSend(3)">+ ${T('chaque verset du chapitre', 'cada versículo del capítulo', 'every verse of the chapter')}</button>` : ''}</div>`;
+        const i = document.getElementById('vpRef');
+        if (i && document.activeElement !== i && !ST._nf) { }
+    }
+    window.vpClose = () => { if (D) {
+        D.remove();
+        D = null;
+    } };
+    window.vpSearch = () => { const i = document.getElementById('vpRef'); if (i)
+        ST.ref = i.value; look(); draw(); const j = document.getElementById('vpRef'); if (j) {
+        j.focus();
+    } };
+    window.vpPick = (n, e) => { if (!ST.a || (ST.a && ST.b > ST.a) || e && e.shiftKey && false) {
+        ST.a = n;
+        ST.b = n;
+    }
+    else if (n >= ST.a)
+        ST.b = n;
+    else {
+        ST.a = n;
+        ST.b = n;
+    } draw(); };
+    window.vpSend = (m) => {
+        const q = ST.res;
+        if (!q)
+            return;
+        if (m === 3) {
+            const rec2 = null;
+            q.chap.forEach((t, i) => { if (t)
+                plAdd({ t: 'verse', label: '📖 ' + q.bn + ' ' + q.r.c + ':' + (i + 1), main: t, sub: `${q.bn} ${q.r.c}:${i + 1} · ${q.rec.name}` }); });
+            return;
+        }
+        const x = selText();
+        if (!x)
+            return;
+        if (m === 2) {
+            addVerseToPL(x.sub, x.main);
+            return;
+        }
+        S.items = [{ main: x.main, sub: x.sub }];
+        S.idx = -1;
+        pick(0);
+        if (m === 1)
+            take();
+        toast(m === 1 ? T('Verset envoyé au Program', 'Versículo enviado al Program', 'Verse sent to Program') : T('Verset en Preview', 'Versículo en Preview', 'Verse in Preview'));
+    };
+    window.vpOpen = function (o) { vpClose(); ST = { ref: (o && o.ref) || '', a: 0, b: 0, res: null, msg: '' }; D = document.createElement('div'); D.id = 'vpD'; document.body.appendChild(D); look(); draw(); setTimeout(() => { const i = document.getElementById('vpRef'); if (i) {
+        i.focus();
+        i.select();
+    } }, 50); };
+    /* Aller à un verset : vérifie, charge, et ouvre le sélecteur si besoin (jamais silencieux) */
+    const cg = function () {
+        const e = document.querySelector('#wmB #cuRef') || document.getElementById('cuRef');
+        const v = e && e.value.trim();
+        if (!v) {
+            vpOpen();
+            return;
+        }
+        const rec = BCACHE[BV.cur], r = rec && bibleLookup(v);
+        const ok = r && rec.books[r.b] && rec.books[r.b][r.c - 1] && rec.books[r.b][r.c - 1].some(Boolean);
+        if (ok) {
+            $('bref').value = v;
+            bibleGo();
+            e.value = '';
+            toast('📖 ' + v);
+        }
+        else
+            vpOpen({ ref: v });
+    };
+    window.cuGo = cg;
+    /* + Ajouter au programme */
+    window.wmAdd = function () {
+        let m = document.getElementById('wmAddM');
+        if (m) {
+            m.remove();
+            return;
+        }
+        m = document.createElement('div');
+        m.id = 'wmAddM';
+        m.style.cssText = 'position:fixed;left:380px;bottom:120px;z-index:99998;background:#0a1226;border:1px solid #223a68;border-radius:14px;padding:8px;min-width:260px;box-shadow:0 16px 50px #000a;font:600 14px Inter,system-ui,sans-serif;color:#fff';
+        const it = [['📖', T('Verset / plage de versets', 'Versículo / rango', 'Verse / verse range'), () => vpOpen()], ['🎵', T('Chant', 'Canción', 'Song'), () => { libOpen(false); openTab('songs'); }], ['🖼', T('Image / vidéo / audio (importer)', 'Imagen / vídeo / audio (importar)', 'Image / video / audio (import)'), () => $('mFile').click()], ['🎞', T('Médias déjà importés', 'Medios importados', 'Imported media'), () => { libOpen(false); openTab('media'); }], ['🏷', T('Titre / GT', 'Título / GT', 'Title / GT'), () => { libOpen(false); openTab('gt'); }]];
+        m.innerHTML = it.map((x, i) => `<div data-i="${i}" style="padding:11px 12px;border-radius:9px;cursor:pointer">${x[0]} ${x[1]}</div>`).join('');
+        m.onclick = e => { const d = e.target.closest('[data-i]'); if (!d)
+            return; m.remove(); it[+d.dataset.i][2](); };
+        m.onmouseover = e => { [...m.children].forEach(c => c.style.background = c === e.target.closest('[data-i]') ? '#16233f' : ''); };
+        document.body.appendChild(m);
+    };
+    /* aperçus du programme */
+    window.wmThumb = function (it) { try {
+        let c = '';
+        if (it.t === 'media') {
+            const m = HF[it.mid];
+            const th = m && (m.kind === 'image' || m.kind === 'video') ? mThumb(m) : '';
+            c = th ? `<img src="${th}">` : (m && m.kind === 'audio' ? '🔊' : '🎬');
+        }
+        else if (it.t === 'verse')
+            c = esc(String(it.main || '').slice(0, 60));
+        else
+            c = esc((it.label || '').replace(/^[^\wÀ-ÿ]+/, '').slice(0, 28));
+        return `<span class="th">${c}</span>`;
+    }
+    catch (e) {
+        return '';
+    } };
+    window.wmCtl = function (it) { if (it.t !== 'media')
+        return ''; const m = HF[it.mid]; if (!m || m.kind === 'image')
+        return ''; return `<span class="ct" onclick="event.stopPropagation()"><span onclick="runItem(${(curList().items.indexOf(it))})" title="Play">▶</span>${m.kind === 'video' ? `<span onclick="toggleVideo()" title="Pause">⏯</span><span onclick="mTrStop()" title="Stop">⏹</span><span class="${m.loop !== false ? 'on' : ''}" onclick="mediaFlag('${it.mid}','loop');wmRefresh()" title="Loop">⟳</span>` : `<span onclick="mediaAudioToggle('${it.mid}')" title="Pause">⏯</span>`}<span class="${m.mute ? '' : 'on'}" onclick="mediaFlag('${it.mid}','mute');wmRefresh()" title="Mute">${m.mute ? '🔇' : '🔊'}</span></span>`; };
+    /* transport média : lecture / stop / boucle / mute sur le média au Program (ou Preview) */
+    function active() { const ids = [], seen = {}; [S.layers, S.pvLayers].forEach((Ls, k) => [1, 2, 3, 4].forEach(n => { const L = Ls && Ls[n]; if (L && (L.kind === 'video') && !seen[L.id]) {
+        seen[L.id] = 1;
+        ids.push({ id: L.id, pgm: k === 0 });
+    } })); return ids; }
+    window.mTrStop = function () { S.vplay = false; try {
+        document.querySelectorAll('#pgBox video,#pvBox video').forEach(v => { v.pause(); v.currentTime = 0; });
+    }
+    catch (e) { } if (S.audio && S.audioOn) {
+        S.audioOn = false;
+    } render(); sync(); };
+    window.HSNDF = function () { const m = LS.get('wcHostSnd', 'auto'); if (m === 'on')
+        return true; if (m === 'off')
+        return false; try {
+        return !Object.values(screens).some(x => Date.now() - x.t < 9000);
+    }
+    catch (e) {
+        return true;
+    } };
+    window.mTrSnd = function () { const m = LS.get('wcHostSnd', 'auto'), n = m === 'auto' ? 'on' : m === 'on' ? 'off' : 'auto'; LS.set('wcHostSnd', n); toast(T('Son de la régie : ', 'Sonido de la regiduría: ', 'Control-room sound: ') + ({ auto: T('auto (coupé si un écran de sortie est connecté)', 'auto', 'auto (muted if an output screen is connected)'), on: 'ON', off: 'OFF' })[n]); render(); mTrPaint(true); };
+    let tsig = '';
+    window.mTrPaint = function (f) {
+        let b = document.getElementById('mTr');
+        if (!b) {
+            b = document.createElement('div');
+            b.id = 'mTr';
+            document.body.appendChild(b);
+        }
+        const a = active(), au = S.audio && HF[S.audio.id] ? S.audio : null, on = a.length || au;
+        const sg = JSON.stringify([a.map(x => x.id + (HF[x.id] && HF[x.id].mute) + (HF[x.id] && HF[x.id].loop)), au && au.id, S.audioOn, S.vplay, LS.get('wcHostSnd', 'auto')]);
+        if (sg === tsig && !f)
+            return;
+        tsig = sg;
+        b.classList.toggle('on', !!on);
+        if (!on) {
+            b.innerHTML = '';
+            return;
+        }
+        const m = a.length ? HF[a[0].id] : HF[au.id], id = a.length ? a[0].id : au.id, isV = !!a.length, pl = isV ? S.vplay !== false : S.audioOn;
+        b.innerHTML = `<span class="nm">${isV ? '🎬' : '🔊'} ${esc(m.name || '')}</span><button title="Lecture / pause" onclick="${isV ? 'toggleVideo()' : `mediaAudioToggle('${id}')`}">${pl ? '⏸' : '▶'}</button><button title="Stop" onclick="mTrStop()">⏹</button>${isV ? `<button class="${m.loop !== false ? 'on' : ''}" title="Loop" onclick="mediaFlag('${id}','loop')">⟳</button>` : ''}<button class="${m.mute ? '' : 'on'}" title="Mute / audio du média" onclick="mediaFlag('${id}','mute')">${m.mute ? '🔇' : '🔊'}</button><button title="${T('Son de la régie (auto/ON/OFF)', 'Sonido de la regiduría', 'Control-room sound')}" onclick="mTrSnd()">🎧 ${({ auto: 'AUTO', on: 'ON', off: 'OFF' })[LS.get('wcHostSnd', 'auto')]}</button>`;
+    };
+    /* audio de fond joué aussi par la régie quand elle est le seul écran */
+    const ha = new Audio();
+    ha.loop = true;
+    setInterval(() => { try {
+        mTrPaint();
+        if (S.audio && S.audioOn && HF[S.audio.id] && HSNDF() && !(HF[S.audio.id].mute)) {
+            const u = HF[S.audio.id].url;
+            if (ha.src !== u)
+                ha.src = u;
+            if (ha.paused)
+                ha.play().catch(() => { });
+        }
+        else if (!ha.paused)
+            ha.pause();
+    }
+    catch (e) { } }, 400);
+    /* aperçu des sources non-caméra dans la bande du haut (Verset, Lower third, Horloge, Logo, Noir) */
+    setInterval(() => { try {
+        document.querySelectorAll('#wmC .mt').forEach(t => { const k = t.dataset.k || ''; if (/^cam:/.test(k))
+            return; let h = ''; if (k === 'verse')
+            h = esc(String(S.pvMain || S.main || '').slice(0, 70));
+        else if (k === 'lt')
+            h = S.lt && S.lt.l1 ? esc(S.lt.l1) + '<br><small>' + esc(S.lt.l2 || '') + '</small>' : 'Lower third';
+        else if (k === 'clock') {
+            const d = new Date();
+            h = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+        }
+        else if (k === 'logo') {
+            const u = (window.CHLOGO || LS.get('wcLogo', ''));
+            h = u && typeof u === 'string' ? '<img src="' + u + '">' : '⛪';
+        }
+        else if (/^color:/.test(k)) {
+            h = '';
+        }
+        else if (/^media:/.test(k)) {
+            const m = HF[k.slice(6)];
+            h = m && mThumb(m) ? '<img src="' + mThumb(m) + '">' : esc(m ? m.name : '');
+        }
+        else
+            return; let o = t.querySelector('.pvw2'); if (!o) {
+            o = document.createElement('div');
+            o.className = 'pvw2';
+            t.insertBefore(o, t.firstChild);
+        } if (/^color:/.test(k))
+            o.style.background = k.slice(6); if (o.dataset.h !== h) {
+            o.dataset.h = h;
+            o.innerHTML = h;
+        } });
+    }
+    catch (e) { } }, 700);
+})();
+/* Bouton « Mixeur audio » du pied de page : ouvre le vrai mixeur (faders par caméra/entrée, micro, console 🎛) au-dessus du nouveau design */
+(function () {
+    const c = document.createElement('style');
+    c.textContent = '#mixer{z-index:99991!important;bottom:50px!important}#mixer .mxc{min-width:96px}';
+    document.head.appendChild(c);
+    setInterval(() => { try {
+        const b = document.getElementById('ftMixB');
+        if (b && !b.__mx) {
+            b.__mx = 1;
+            b.onclick = function (e) { e.preventDefault(); const fp = document.getElementById('ftMixP'); if (fp)
+                fp.classList.remove('open'); mixToggle(); };
+        }
+    }
+    catch (e) { } }, 500);
+})();
+/* ===== Démos / pubs réelles : scénarios qui cliquent dans l'app avec curseur animé, sous-titres et voix off ===== */
+(function () {
+    const T = (a, b, c) => tr3(a, b, c);
+    const css = document.createElement('style');
+    css.textContent = `#dmC{position:fixed;left:0;top:0;width:34px;height:34px;z-index:2147483000;pointer-events:none;transition:transform .75s cubic-bezier(.45,.05,.2,1);display:none;filter:drop-shadow(0 4px 8px #000a)}
+#dmC.on{display:block}#dmC svg{width:34px;height:34px}#dmC i{position:absolute;left:-14px;top:-14px;width:44px;height:44px;border-radius:50%;border:3px solid #F5B82E;opacity:0;transform:scale(.3)}#dmC.k i{animation:dmk .5s ease-out}
+@keyframes dmk{0%{opacity:1;transform:scale(.3)}100%{opacity:0;transform:scale(1.6)}}
+#dmCap{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:2147483000;max-width:min(900px,90vw);background:#000b;color:#fff;font:700 24px Inter,system-ui,sans-serif;padding:12px 26px;border-radius:14px;text-align:center;display:none;pointer-events:none}
+#dmCap.on{display:block}#dmStop{position:fixed;right:16px;top:74px;z-index:2147483001;background:#ff3b5c;color:#fff;border:0;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer;display:none}#dmStop.on{display:block}
+#dmD{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99999;width:min(560px,94vw);max-height:86vh;overflow:auto;background:#0a1226;border:1px solid #223a68;border-radius:16px;padding:18px;color:#fff;font:14px Inter,system-ui,sans-serif;box-shadow:0 24px 80px #000c}
+#dmD .r{display:flex;align-items:center;gap:10px;background:#111B2D;border-radius:10px;padding:10px 12px;margin:6px 0}#dmD .r b{flex:1}#dmD .r small{color:#AAB6CC;display:block;font-weight:400}
+#dmD button{background:#0878FF;color:#fff;border:0;border-radius:9px;padding:8px 14px;font-weight:700;cursor:pointer}#dmD button.g{background:#16233f}#dmD label{display:flex;gap:8px;align-items:center;margin-top:10px;color:#AAB6CC}
+#hdDemo{flex:none;border-radius:10px;border:1px solid #223a68;background:#111B2D;color:#fff;font-size:14px;padding:6px 10px;cursor:pointer}`;
+    document.head.appendChild(css);
+    const DM = { run: false, voice: LS.get('wcDemoVoice', true), speed: LS.get('wcDemoSpeed', 1) };
+    const sleep = ms => new Promise(r => setTimeout(r, ms / DM.speed));
+    function cur() { let c = document.getElementById('dmC'); if (!c) {
+        c = document.createElement('div');
+        c.id = 'dmC';
+        c.innerHTML = '<i></i><svg viewBox="0 0 24 24"><path d="M3 2l17 8-7.5 2L9 20z" fill="#fff" stroke="#000" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+        document.body.appendChild(c);
+        const cp = document.createElement('div');
+        cp.id = 'dmCap';
+        document.body.appendChild(cp);
+        const st = document.createElement('button');
+        st.id = 'dmStop';
+        st.textContent = '■ ' + T('Arrêter la démo', 'Detener la demo', 'Stop demo') + ' (Esc)';
+        st.onclick = () => demoStop();
+        document.body.appendChild(st);
+    } return c; }
+    const vis = e => { if (!e)
+        return false; const q = e.getBoundingClientRect(); return q.width > 2 && q.height > 2 && getComputedStyle(e).visibility !== 'hidden' && q.bottom > 0 && q.right > 0 && q.top < innerHeight && q.left < innerWidth; };
+    function find(sel) { const alts = Array.isArray(sel) ? sel : [sel]; for (const a of alts) {
+        if (typeof a === 'string' && a.startsWith('text:')) {
+            const w = a.slice(5).trim().toLowerCase();
+            const all = [...document.querySelectorAll('button,[onclick],.tab,.mt,.it,.tile,.mtile,span,div')].filter(e => vis(e) && e.offsetParent !== null || e.id === 'hdLib');
+            let best = all.filter(e => (e.innerText || '').trim().toLowerCase() === w);
+            if (!best.length)
+                best = all.filter(e => e.children.length < 4 && (e.innerText || '').trim().toLowerCase().startsWith(w));
+            if (best.length) {
+                return best.sort((x, y) => x.getBoundingClientRect().width * x.getBoundingClientRect().height - y.getBoundingClientRect().width * y.getBoundingClientRect().height)[0];
+            }
+        }
+        else {
+            const e = document.querySelector(a);
+            if (vis(e))
+                return e;
+        }
+    } return null; }
+    async function moveTo(e) { const c = cur(), q = e.getBoundingClientRect(); const x = q.left + Math.min(q.width / 2, q.width - 8), y = q.top + q.height / 2; c.classList.add('on'); c.style.transform = `translate(${x - 6}px,${y - 4}px)`; await sleep(850); }
+    async function ripple() { const c = cur(); c.classList.remove('k'); void c.offsetWidth; c.classList.add('k'); await sleep(250); }
+    function caption(t) { cur(); const c = document.getElementById('dmCap'); if (t) {
+        c.textContent = t;
+        c.classList.add('on');
+    }
+    else
+        c.classList.remove('on'); }
+    async function say(t, lang) { caption(t); let d = Math.max(1800, t.length * 62); if (DM.voice && window.speechSynthesis) {
+        try {
+            speechSynthesis.cancel();
+            const u = new SpeechSynthesisUtterance(t);
+            u.lang = lang || ({ fr: 'fr-FR', es: 'es-ES', en: 'en-US' }[typeof LANG !== 'undefined' ? LANG : 'fr'] || 'fr-FR');
+            u.rate = 1.02;
+            speechSynthesis.speak(u);
+        }
+        catch (e) { }
+    } await sleep(d); }
+    async function step(s) {
+        if (!DM.run)
+            return;
+        if (s.say)
+            await say(Array.isArray(s.say) ? tr3(s.say[0], s.say[1], s.say[2]) : s.say);
+        if (s.w)
+            await sleep(s.w);
+        if (s.fn) {
+            const f = window[s.fn];
+            if (typeof f === 'function') {
+                try {
+                    await f.apply(null, s.a || []);
+                }
+                catch (e) {
+                    console.warn('demo fn', s.fn, e);
+                }
+            }
+            await sleep(s.after || 600);
+        }
+        if (s.c || s.dbl) {
+            const e = find(s.c || s.dbl);
+            if (!e) {
+                console.warn('demo: introuvable', s.c || s.dbl);
+                await sleep(300);
+            }
+            else {
+                await moveTo(e);
+                await ripple();
+                if (s.dbl) {
+                    e.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true, view: window }));
+                }
+                else {
+                    e.click();
+                }
+                await sleep(s.after || 700);
+            }
+        }
+        if (s.t) {
+            const e = find(s.t.sel);
+            if (e) {
+                await moveTo(e);
+                await ripple();
+                e.focus();
+                e.value = '';
+                for (const ch of String(s.t.v)) {
+                    if (!DM.run)
+                        return;
+                    e.value += ch;
+                    e.dispatchEvent(new Event('input', { bubbles: true }));
+                    await sleep(70);
+                }
+                if (s.t.enter) {
+                    await sleep(300);
+                    e.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+                }
+                await sleep(s.after || 700);
+            }
+        }
+    }
+    window.demoStop = function () { DM.run = false; try {
+        speechSynthesis.cancel();
+    }
+    catch (e) { } ['dmC', 'dmCap', 'dmStop'].forEach(i => { const e = document.getElementById(i); if (e)
+        e.classList.remove('on'); }); };
+    window.demoRun = async function (steps) { if (DM.run)
+        return; DM.run = true; cur(); document.getElementById('dmStop').classList.add('on'); try {
+        for (const s of steps) {
+            if (!DM.run)
+                break;
+            await step(s);
+        }
+    }
+    catch (e) {
+        console.warn(e);
+    } demoStop(); toast(T('Démo terminée', 'Demo terminada', 'Demo finished')); };
+    addEventListener('keydown', e => { if (e.key === 'Escape' && DM.run)
+        demoStop(); }, true);
+    /* scénarios intégrés (trilingues) */
+    const S1 = [
+        { fn: 'vpClose' }, { fn: 'libClose' },
+        { say: ['Bienvenue dans WDSCS Studio : la régie pro de votre église.', 'Bienvenido a WDSCS Studio: la regiduría profesional de su iglesia.', 'Welcome to WDSCS Studio: your church’s pro control room.'] },
+        { c: ['text:Culte', 'text:Culto', 'text:Service'] },
+        { say: ['Mode Culte : le programme à gauche, ce qui est à l’écran au centre.', 'Modo Culto: el programa a la izquierda, lo que está en pantalla al centro.', 'Service mode: the program on the left, what’s on screen in the middle.'] },
+        { t: { sel: '#wmB #cuRef', v: 'Jean 3:16', enter: true } },
+        { say: ['Je tape une référence : le verset est prêt.', 'Escribo una referencia: el versículo está listo.', 'I type a reference: the verse is ready.'] },
+        { c: ['text:SUIVANT ▶', 'text:SIGUIENTE ▶', 'text:NEXT ▶'] },
+        { c: '#hdLib' },
+        { say: ['La bibliothèque : versets de toutes les versions et langues, chants, images, vidéos et audio.', 'La biblioteca: versículos en todas las versiones e idiomas, canciones, imágenes, vídeo y audio.', 'The library: verses in every version and language, songs, images, video and audio.'] },
+        { fn: 'libClose' },
+        { c: ['text:Émission TV', 'text:Programa de TV', 'text:TV show'] },
+        { say: ['Mode Émission TV : caméras, Preview, Program.', 'Modo TV: cámaras, Preview, Program.', 'TV mode: cameras, Preview, Program.'] },
+        { c: '#wmC .mt:nth-child(2)' }, { c: ['text:AUTO'] },
+        { say: ['TAKE coupe, AUTO fait une transition fluide.', 'TAKE corta, AUTO hace una transición suave.', 'TAKE cuts, AUTO makes a smooth transition.'] },
+        { c: ['text:Audio'] },
+        { say: ['Un fader par caméra et par entrée de votre console de mixage.', 'Un fader por cámara y por entrada de su consola de mezcla.', 'One fader per camera and per input of your mixing console.'] },
+        { c: ['text:Concert'] },
+        { say: ['Mode Concert : les paroles en un clic.', 'Modo Concierto: la letra en un clic.', 'Concert mode: lyrics in one click.'] },
+        { fn: 'wsMode', a: ['culte'] },
+        { say: ['WDSCS Studio : préparez, diffusez, impactez.', 'WDSCS Studio: prepare, transmita, impacte.', 'WDSCS Studio: prepare, broadcast, impact.'] }
+    ];
+    const S2 = [
+        { fn: 'wsMode', a: ['tv'] }, { say: ['Pub en direct dans l’app.', 'Anuncio en vivo dentro de la app.', 'Live ad inside the app.'] },
+        { c: '#wmC .mt:nth-child(1)' }, { c: ['text:TAKE'] }, { c: '#wmC .mt:nth-child(2)' }, { c: ['text:AUTO'] }, { c: '#wmC .mt:nth-child(3)' }, { c: ['text:TAKE'] },
+        { say: ['Seize caméras, vos téléphones comme caméras, transitions de cinéma.', 'Dieciséis cámaras, sus teléfonos como cámaras, transiciones de cine.', 'Sixteen cameras, your phones as cameras, cinema transitions.'] },
+        { c: ['text:Titres', 'text:Títulos', 'text:Titles'] },
+        { say: ['Titres, bandeaux, logo, alerte garderie, en un clic.', 'Títulos, cintillos, logo, alerta de guardería, en un clic.', 'Titles, banners, logo, nursery alert, in one click.'] },
+        { c: ['text:Concert'] }, { c: ['text:Culte', 'text:Culto', 'text:Service'] },
+        { say: ['Créez. Produisez. Diffusez. Inspirez. WDSCS Studio 3.0.', 'Cree. Produzca. Transmita. Inspire. WDSCS Studio 3.0.', 'Create. Produce. Broadcast. Inspire. WDSCS Studio 3.0.'] }
+    ];
+    const BUILT = [{ id: 'b1', n: T('Démo complète de la régie (≈ 1 min)', 'Demo completa de la regiduría (≈ 1 min)', 'Full control-room demo (≈ 1 min)'), s: S1 }, { id: 'b2', n: T('Pub réelle dans l’app (≈ 40 s)', 'Anuncio real en la app (≈ 40 s)', 'Live in-app ad (≈ 40 s)'), s: S2 }];
+    const user = () => LS.get('wcDemos', []);
+    window.demoOpen = function () {
+        let d = document.getElementById('dmD');
+        if (d) {
+            d.remove();
+            return;
+        }
+        d = document.createElement('div');
+        d.id = 'dmD';
+        const all = BUILT.concat(user().map((u, i) => ({ id: 'u' + i, n: u.n || ('Scénario ' + (i + 1)), s: u.s, u: 1 })));
+        d.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:16px">🎬 ${T('Démos & pubs qui cliquent dans l’app', 'Demos y anuncios que hacen clic en la app', 'Demos & ads that click through the app')}</b><button class="g" onclick="demoOpen()">✕</button></div><div style="color:#AAB6CC;margin:6px 0 8px">${T('Un curseur animé clique, tape et commente. Lancez l’enregistrement (⬤ Démarrer l’enregistrement ou Capture) puis la démo.', 'Un cursor animado hace clic, escribe y comenta. Inicie la grabación y luego la demo.', 'An animated cursor clicks, types and narrates. Start recording (or Capture), then run the demo.')}</div>` + all.map(x => `<div class="r"><b>${esc(x.n)}<small>${x.s.length} ${T('étapes', 'pasos', 'steps')}</small></b><button onclick="demoOpen();demoRun(DEMOS['${x.id}'])">▶</button></div>`).join('') + `<label><input type="checkbox" ${DM.voice ? 'checked' : ''} onchange="DEMO_V(this.checked)"> ${T('Voix off (synthèse vocale)', 'Voz en off', 'Voice-over (speech)')}</label><label>${T('Vitesse', 'Velocidad', 'Speed')} <input type="range" min=".6" max="1.6" step=".1" value="${DM.speed}" oninput="DEMO_S(this.value)"></label><div style="display:flex;gap:8px;margin-top:12px"><button class="g" onclick="demoImport()">⬆ ${T('Importer un scénario (.json)', 'Importar escenario (.json)', 'Import scenario (.json)')}</button><button class="g" onclick="demoModel()">⬇ ${T('Modèle .json', 'Modelo .json', 'Template .json')}</button></div>`;
+        window.DEMOS = {};
+        all.forEach(x => DEMOS[x.id] = x.s);
+        document.body.appendChild(d);
+    };
+    window.DEMO_V = v => { DM.voice = !!v; LS.set('wcDemoVoice', DM.voice); };
+    window.DEMO_S = v => { DM.speed = +v; LS.set('wcDemoSpeed', DM.speed); };
+    window.demoModel = function () { const m = { n: 'Mon scénario', s: [{ say: 'Texte lu et affiché en sous-titre' }, { fn: 'wsMode', a: ['tv'] }, { c: 'text:TAKE' }, { c: '#hdLib' }, { t: { sel: '#cuRef', v: 'Jean 3:16', enter: true } }, { w: 1500, dbl: '#wmC .mt:nth-child(2)' }], aide: 'c / dbl : sélecteur CSS ou "text:Libellé" (tableau = variantes FR/ES/EN) · t : saisie {sel,v,enter} · fn + a : appelle une fonction de l’app · say : sous-titre + voix · w : pause en ms' }; const b = new Blob([JSON.stringify(m, null, 1)], { type: 'application/json' }), a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'wdscs-demo-modele.json'; a.click(); };
+    window.demoImport = function () { const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json'; i.onchange = async () => { try {
+        const o = JSON.parse(await i.files[0].text());
+        const arr = Array.isArray(o) ? o : [o];
+        const u = user();
+        arr.forEach(x => { if (x && Array.isArray(x.s))
+            u.push({ n: x.n || i.files[0].name, s: x.s }); });
+        LS.set('wcDemos', u);
+        demoOpen();
+        demoOpen();
+        toast(T('Scénario importé', 'Escenario importado', 'Scenario imported'));
+    }
+    catch (e) {
+        toast(T('JSON invalide', 'JSON inválido', 'Invalid JSON'));
+    } }; i.click(); };
+    setInterval(() => { try {
+        if (!document.getElementById('hdDemo')) {
+            const a = document.getElementById('hdLib');
+            if (a) {
+                const b = document.createElement('button');
+                b.id = 'hdDemo';
+                b.textContent = '🎬';
+                b.title = T('Démos & pubs automatiques', 'Demos y anuncios automáticos', 'Automatic demos & ads');
+                b.onclick = () => demoOpen();
+                a.before(b);
+            }
+        }
+    }
+    catch (e) { } }, 400);
+})();
 </script>
 </body>
 </html>
