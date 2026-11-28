@@ -17214,6 +17214,67 @@ async function mixDevPick() {
             await mixDevAdd(d.id, d.l); }, 3000);
 }
 catch (e) { } })();
+/* ===== En-tête : bouton Ancien/Nouveau design + Bibles toujours visibles ===== */
+(function () {
+    const T = (a, b, c) => tr3(a, b, c);
+    const css = document.createElement('style');
+    css.textContent = '#hdOld,#hdBib{flex:none;border-radius:10px;border:1px solid #223a68;background:#111B2D;color:#fff;font-size:13px;font-weight:600;padding:7px 12px;cursor:pointer;white-space:nowrap}#hdOld:hover,#hdBib:hover{border-color:#0878FF}#bibDlg{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99998;width:min(560px,94vw);max-height:86vh;overflow:auto;background:#0a1226;border:1px solid #223a68;border-radius:14px;padding:16px;color:#fff;box-shadow:0 20px 60px #000a}#bibDlg .hh{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}#bibDlg .hh button{background:#16233f;border:0;color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}';
+    document.head.appendChild(css);
+    let HOME = null;
+    window.bibDlg = function () {
+        let d = document.getElementById('bibDlg');
+        if (d) {
+            bibClose();
+            return;
+        }
+        const bd = document.getElementById('bDl');
+        if (!bd)
+            return;
+        HOME = { p: bd.parentNode, n: bd.nextSibling, h: bd.classList.contains('hidden') };
+        d = document.createElement('div');
+        d.id = 'bibDlg';
+        d.innerHTML = '<div class="hh"><b>📖 ' + T('Télécharger / installer des Bibles', 'Descargar / instalar Biblias', 'Download / install Bibles') + '</b><button onclick="bibClose()">✕</button></div>';
+        bd.classList.remove('hidden');
+        d.appendChild(bd);
+        document.body.appendChild(d);
+        try {
+            renderBibleUI();
+        }
+        catch (e) { }
+    };
+    window.bibClose = function () { const d = document.getElementById('bibDlg'), bd = document.getElementById('bDl'); if (bd && HOME) {
+        bd.classList.toggle('hidden', HOME.h);
+        HOME.p.insertBefore(bd, HOME.n && HOME.n.parentNode === HOME.p ? HOME.n : null);
+    } if (d)
+        d.remove(); HOME = null; try {
+        renderBibleUI();
+    }
+    catch (e) { } };
+    function mk() {
+        if (document.getElementById('hdOld'))
+            return;
+        const a = document.getElementById('hdMore') || document.getElementById('hdGo');
+        if (!a)
+            return;
+        const o = document.createElement('button');
+        o.id = 'hdOld';
+        o.onclick = () => uiClean();
+        const b = document.createElement('button');
+        b.id = 'hdBib';
+        b.onclick = () => bibDlg();
+        a.before(b);
+        b.before(o);
+    }
+    setInterval(() => { try {
+        mk();
+        const o = document.getElementById('hdOld'), b = document.getElementById('hdBib');
+        if (o)
+            o.textContent = document.body.classList.contains('cleanUI') ? '⟲ ' + T('Ancien design', 'Diseño anterior', 'Classic design') : '✨ ' + T('Nouveau design', 'Nuevo diseño', 'New design');
+        if (b)
+            b.textContent = '📖 ' + T('Bibles', 'Biblias', 'Bibles');
+    }
+    catch (e) { } }, 300);
+})();
 </script>
 </body>
 </html>
