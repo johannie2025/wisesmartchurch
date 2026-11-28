@@ -6575,7 +6575,7 @@ setInterval(()=>{try{rmRender(false)}catch(e){}},400);
    <div class="bus"><div class="lbl" style="color:#ff3b5c">PROGRAM</div><div class="scr" data-b="pgBox"></div>${bus('pgr','wmDirect',m.pgm)}</div></div>
   <div class="bt"><div class="tabs">${[...(MODE_NOW==='concert'?[['paroles',T('Paroles','Letra','Lyrics')]]:[]),['titres',T('Titres','Títulos','Titles')],['audio','Audio'],['replay','Replay'],['sorties',T('Sorties','Salidas','Outputs')],['scenes',T('Scènes','Escenas','Scenes')]].map(x=>`<span class="${TAB===x[0]?'on':''}" onclick="wmTab('${x[0]}')">${x[1]}</span>`).join('')}</div>${tab}</div></div>`}
  function paint(){
-  const r=ensure(),b=document.body,mode=b.classList.contains('ws-culte')?'culte':b.classList.contains('ws-tv')?'tv':b.classList.contains('ws-concert')?'concert':'';MODE_NOW=mode;
+  const r=ensure(),b=document.body,mode=!b.classList.contains('cleanUI')?'':b.classList.contains('ws-culte')?'culte':b.classList.contains('ws-tv')?'tv':b.classList.contains('ws-concert')?'concert':'';MODE_NOW=mode;
   if(mode&&mode!==LASTMODE){LASTMODE=mode;TAB=mode==='concert'?'paroles':'titres';last=''}if(!mode)LASTMODE='';
   if(!mode){if(r.classList.contains('on')){home();r.classList.remove('on')}last='';return}
   geo();r.classList.add('on');
@@ -6627,6 +6627,48 @@ async function mixDevPick(){
   const o=document.createElement('button');o.id='hdOld';o.onclick=()=>uiClean();const b=document.createElement('button');b.id='hdBib';b.onclick=()=>bibDlg();a.before(b);b.before(o)}
  setInterval(()=>{try{mk();const o=document.getElementById('hdOld'),b=document.getElementById('hdBib');if(o)o.textContent=document.body.classList.contains('cleanUI')?'⟲ '+T('Ancien design','Diseño anterior','Classic design'):'✨ '+T('Nouveau design','Nuevo diseño','New design');if(b)b.textContent='📖 '+T('Bibles','Biblias','Bibles')}catch(e){}},300);
 })();
+
+/* ===== Ancien design réel + Bibliothèque / Réglages accessibles depuis le nouveau design ===== */
+(function(){const T=(a,b,c)=>tr3(a,b,c);
+ const MC=['ws-culte','ws-tv','ws-concert','wsFold'];
+ const o=window.uiClean;window.uiClean=function(){const wasOn=document.body.classList.contains('cleanUI');
+  if(wasOn){let m='';try{m=LS.get('wcWs','')}catch{}window.__wsKeep=m;o();MC.forEach(c=>document.body.classList.remove(c));document.querySelectorAll('#wmNew').forEach(e=>e.classList.remove('on'))}
+  else{o();const m=window.__wsKeep||LS.get('wcWs','');if(m)try{wsMode(m)}catch(e){}}};
+ const css=document.createElement('style');css.textContent='#hdLib,#hdSet{flex:none;border-radius:10px;border:1px solid #223a68;background:#111B2D;color:#fff;font-size:13px;font-weight:600;padding:7px 12px;cursor:pointer;white-space:nowrap}#hdLib:hover,#hdSet:hover{border-color:#0878FF}#libDlg{position:fixed;top:70px;bottom:50px;z-index:99997;width:min(760px,96vw);background:#0a1226;border:1px solid #223a68;border-radius:14px;color:#fff;box-shadow:0 20px 60px #000a;display:flex;flex-direction:column;overflow:hidden}#libDlg.L{left:12px}#libDlg.R{right:12px}#libDlg .hh{flex:none;display:flex;justify-content:space-between;align-items:center;padding:10px 14px;border-bottom:1px solid #16233f}#libDlg .hh button{background:#16233f;border:0;color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}#libDlg .bd{flex:1;min-height:0;display:flex;overflow:hidden}#libDlg .bd>.side{display:flex!important;flex-direction:column;width:100%!important;max-width:none!important;height:100%!important;position:static!important;overflow:auto;border:0!important;transform:none!important}';css.textContent+='#hdK,#hVer{display:none!important}#hdOld{padding:7px 9px!important;font-size:12px!important}';document.head.appendChild(css);
+ let H=null;
+ function close(){const d=document.getElementById('libDlg');if(d&&H){const e=d.querySelector('.side');if(e)H.p.insertBefore(e,H.n&&H.n.parentNode===H.p?H.n:null)}if(d)d.remove();H=null}
+ window.libClose=close;
+ window.libOpen=function(right){const had=document.getElementById('libDlg');const same=had&&had.classList.contains(right?'R':'L');close();if(same)return;
+  const e=document.querySelector(right?'#hbody .side.r':'#hbody .side:not(.r)');if(!e)return;H={p:e.parentNode,n:e.nextSibling};
+  const d=document.createElement('div');d.id='libDlg';d.className=right?'R':'L';d.innerHTML='<div class="hh"><b>'+(right?'⚙ '+T('Réglages : titres, logo, alerte, bandeau, QR, écrans','Ajustes: títulos, logo, alerta, ticker, QR, pantallas','Settings: titles, logo, alert, ticker, QR, screens'):'📚 '+T('Bibliothèque : versets, chants, images, vidéos, audio, programme','Biblioteca: versículos, canciones, imágenes, vídeos, audio, programa','Library: verses, songs, images, video, audio, program'))+'</b><button onclick="libClose()">✕</button></div><div class="bd"></div>';
+  d.querySelector('.bd').appendChild(e);document.body.appendChild(d);e.style.display='flex'};
+ function mk(){if(document.getElementById('hdLib'))return;const a=document.getElementById('hdOld')||document.getElementById('hdMore');if(!a)return;
+  const l=document.createElement('button');l.id='hdLib';l.onclick=()=>libOpen(false);const r=document.createElement('button');r.id='hdSet';r.onclick=()=>libOpen(true);a.before(l);a.before(r)}
+ setInterval(()=>{try{mk();const l=document.getElementById('hdLib'),r=document.getElementById('hdSet');if(l)l.textContent='📚';l.title=T('Bibliothèque : versets, Bibles, chants, médias, programme','Biblioteca','Library: verses, Bibles, songs, media, program');if(r){r.textContent='⚙';r.title=T('Réglages : titres, logo, alerte, bandeau, QR, écrans','Ajustes','Settings: titles, logo, alert, ticker, QR, screens')}const bb=document.getElementById('hdBib');if(bb)bb.style.display='none'}catch(e){}},300);
+})();
+
+/* ===== Guide du nouveau design ===== */
+(function(){const T=(a,b,c)=>[a,b,c];
+ const N=[
+  {sel:'#wsSeg',t:T('Modes de travail','Modos de trabajo','Work modes'),d:T('Culte, Émission TV, Concert, Montage : chaque mode réorganise toute la régie pour son usage.','Culto, TV, Concierto, Montaje: cada modo reorganiza la regiduría.','Service, TV show, Concert, Editing: each mode rearranges the control room.')},
+  {sel:'#wmB .L',t:T('Programme du culte','Programa del culto','Service program'),d:T('Cliquez un élément pour l’envoyer à l’écran. Ajoutez versets, chants, images, vidéos et audio depuis 📚 Bibliothèque.','Pulse un elemento para enviarlo a pantalla. Añada versículos, canciones, imágenes, vídeo y audio desde 📚 Biblioteca.','Click an item to send it on screen. Add verses, songs, images, video and audio from 📚 Library.')},
+  {sel:'#wmB .go',t:T('SUIVANT','SIGUIENTE','NEXT'),d:T('Passe au verset ou à l’élément suivant et l’affiche directement. ◀ revient en arrière, Écran noir vide le Program.','Pasa al siguiente y lo muestra. ◀ vuelve, Pantalla negra vacía el Program.','Moves to the next verse/item and shows it. ◀ goes back, Black screen clears Program.')},
+  {sel:'#wmB .q4',t:T('Titres, logo, bandeau, alerte','Títulos, logo, cintillo, alerta','Titles, logo, banner, alert'),d:T('Titre du prédicateur (nom + fonction à saisir), logo de l’église, bandeau d’annonces, alerte garderie. Réglages détaillés dans ⚙.','Título del predicador (nombre + función), logo, cintillo, alerta guardería. Ajustes en ⚙.','Preacher title (name + role), church logo, announcement banner, nursery alert. Details in ⚙.')},
+  {sel:'#wmB .R',t:T('Aller à un verset','Ir a un versículo','Go to verse'),d:T('Tapez une référence (Jean 3:16), choisissez le verset, retrouvez vos récents.','Escriba una referencia (Juan 3:16), elija el versículo, vea los recientes.','Type a reference (John 3:16), pick the verse, see your recents.')},
+  {sel:'#wmC .ms',t:T('Sources vidéo','Fuentes de vídeo','Video sources'),d:T('Caméras, téléphone, écran PC, vidéo/titres. Les barres sous chaque source sont les niveaux audio en direct.','Cámaras, teléfono, pantalla PC, vídeo/títulos. Las barras son los niveles de audio en vivo.','Cameras, phone, PC screen, video/titles. Bars under each source are live audio levels.')},
+  {sel:'#wmC .bus',t:T('Preview · TAKE/AUTO · Program','Preview · TAKE/AUTO · Program','Preview · TAKE/AUTO · Program'),d:T('Choisissez une source en Preview, puis TAKE (coupe) ou AUTO (transition Fondu, Wipe, Dip noir) pour l’envoyer au Program.','Elija una fuente en Preview y pulse TAKE (corte) o AUTO (transición) para enviarla al Program.','Pick a source in Preview, then TAKE (cut) or AUTO (transition) to send it to Program.')},
+  {sel:'#wmC .bt .tabs',t:T('Onglets du bas','Pestañas inferiores','Bottom tabs'),d:T('Titres, Audio (fader par caméra et par entrée de console, bouton 🎛), Replay, Sorties, Scènes ; en Concert, Paroles.','Títulos, Audio (fader por cámara y por entrada de consola, botón 🎛), Replay, Salidas, Escenas; en Concierto, Letra.','Titles, Audio (fader per camera and console input, 🎛 button), Replay, Outputs, Scenes; Lyrics in Concert.')},
+  {sel:'#hdLib',t:T('Bibliothèque','Biblioteca','Library'),d:T('Versets (toutes versions/langues), Bibles à télécharger, chants, médias, programme, GT, capture, studio, montage, diffusion, IA, outils.','Versículos (todas las versiones/idiomas), Biblias, canciones, medios, programa, GT, captura, estudio, montaje, emisión, IA, herramientas.','Verses (all versions/languages), Bibles to download, songs, media, program, GT, capture, studio, editing, broadcast, AI, tools.')},
+  {sel:'#hdSet',t:T('Réglages','Ajustes','Settings'),d:T('Overlays, logo, alerte, bandeau, caméras, écrans et audio.','Overlays, logo, alerta, cintillo, cámaras, pantallas y audio.','Overlays, logo, alert, ticker, cameras, screens and audio.')},
+  {sel:'#hdGo',t:T('Démarrer le direct','Iniciar directo','Go live'),d:T('Lance la diffusion vers vos plateformes (abonnement requis).','Inicia la emisión a sus plataformas (suscripción requerida).','Starts streaming to your platforms (subscription required).')},
+  {sel:'#hdOld',t:T('Ancien design','Diseño anterior','Classic design'),d:T('Revenez à l’ancienne interface à tout moment, puis rebasculez ici.','Vuelva a la interfaz anterior cuando quiera y regrese aquí.','Go back to the classic interface any time, then switch back here.')}];
+ const f=window.tourEls;window.tourEls=function(){const nw=document.body.classList.contains('cleanUI');const L=nw?N:TOUR;return L.filter(x=>{const e=document.querySelector(x.sel);return e&&(e.offsetParent!==null||getComputedStyle(e).position==='fixed')&&e.getBoundingClientRect().width>0})};
+ try{if(!LS.get('wcTourN',0)){LS.set('wcTourN',1);LS.set('wcTourDone',0)}}catch(e){}
+ const e0=window.tourEnd;window.tourEnd=function(){e0();try{LS.set('wcTourN',1)}catch(e){}};
+})();
+
+/* openTab depuis le nouveau design : les panneaux s'ouvrent dans la Bibliothèque flottante */
+(function(){const o=window.openTab;window.openTab=function(t){try{const w=document.getElementById('wmNew');if(w&&getComputedStyle(w).display!=='none'&&!document.getElementById('libDlg'))libOpen(false)}catch(e){}return o.apply(this,arguments)}})();
 </script>
 </body>
 </html>
