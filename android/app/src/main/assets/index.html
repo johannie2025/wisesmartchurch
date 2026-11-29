@@ -1746,11 +1746,13 @@ function edDupTrack(){const c=ED.clips.find(x=>x.id===ED.sel);const n=c?c.track:
 function edDelTrack(){const c=ED.clips.find(x=>x.id===ED.sel);if(!c||c.track<4){toast(tr3('Sélectionnez un clip d’une piste ajoutée','Seleccione un clip de una pista añadida','Select a clip on an added track'));return}const n=c.track;ED.clips=ED.clips.filter(x=>x.track!==n);ED.clips.forEach(x=>{if(x.track>n)x.track--});ED.xt.splice(n-4,1);edSave();edUI()}
 const ED_TPL=[['title','Titre (zoom)'],['type','Machine à écrire'],['words','Mots un à un'],['slide','Glissé'],['lower','Lower third'],['kinetic','Cinétique'],['caption','Sous-titre']];
 /*COMP*/
-/* ============ MOTEUR DE COMPOSITIONS (équivalent « hyperframes » pro) ============
-   Une composition = HTML/CSS + attributs data-* : data-start, data-dur, data-anim (fade, fade-up, fade-down, slide-left, slide-right,
-   scale-in, pop, blur-in, reveal-left, reveal-up, rotate-in, grow-x, typewriter, scroll), data-out, data-anim-dur, data-ease,
-   data-split="words|chars" + data-stagger, data-count-from/to. Variables {{prop}} et {{media:NOM}}. Rendu DÉTERMINISTE (fonction du temps),
-   unités cqw/cqh pour tous les formats (16:9, 9:16, 1:1…). */
+/* ============ MOTEUR DE COMPOSITIONS HyperFrames-compatible ============
+   Compatible schéma officiel hyperframes.heygen.com :
+   data-composition-id/width/height/duration, class="clip", data-start (absolu ou "id + n"),
+   data-duration, data-track-index, data-media-start, data-playback-rate, data-volume,
+   data-fade-in/out, data-composition-variables, data-var-text/src, window.__timelines (GSAP).
+   Extensions WDSCS : data-dur, data-anim, data-fx, data-say, data-out, data-split, {{media:NOM}}, cqw/cqh.
+   Rendu déterministe (seek) + moteur live iframe pour scripts/GSAP/canvas. */
 const cEase={out:p=>1-Math.pow(1-p,3),io:p=>p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2,back:p=>{const c1=1.70158,c3=c1+1;return 1+c3*Math.pow(p-1,3)+c1*Math.pow(p-1,2)},lin:p=>p,expo:p=>p>=1?1:1-Math.pow(2,-10*p)};
 const COMP_A={fade:p=>({o:p}),'fade-up':p=>({o:p,y:(1-p)*6}),'fade-down':p=>({o:p,y:-(1-p)*6}),'slide-left':p=>({o:Math.min(1,p*2),x:-(1-p)*30}),'slide-right':p=>({o:Math.min(1,p*2),x:(1-p)*30}),'scale-in':p=>({o:p,s:.6+.4*p}),pop:p=>({o:Math.min(1,p*3),s:p}),'blur-in':p=>({o:p,b:(1-p)*1.4}),'reveal-left':p=>({o:1,clip:`inset(0 ${(1-p)*100}% 0 0)`}),'reveal-up':p=>({o:1,clip:`inset(${(1-p)*100}% 0 0 0)`}),'rotate-in':p=>({o:p,r:-(1-p)*14,s:.9+.1*p}),'grow-x':p=>({o:1,sx:p,org:'left center'}),typewriter:p=>({o:1,tw:p}),none:p=>({})};
 Object.assign(COMP_A,{shake:p=>({o:1,x:Math.sin(p*60)*(1-p)*1.4,y:Math.cos(p*47)*(1-p)*1.0}),flicker:p=>({o:.55+.45*Math.abs(Math.sin(p*38)*Math.cos(p*11))}),zoomslow:p=>({o:1,s:1+.16*p}),float:p=>({o:1,y:Math.sin(p*12.566)*1.6}),spin:p=>({o:1,r:p*360}),glitch:p=>({o:1,x:(Math.sin(p*90)>.6?1.2:0)+(Math.sin(p*53)<-.7?-1.4:0)}),'impact':p=>({o:Math.min(1,p*6),s:p<.35?3-p*5.7+.0:1+Math.sin(p*20)*.03*(1-p)}),'drop':p=>({o:Math.min(1,p*4),y:-(1-p)*(1-p)*40,s:1+(1-p)*.3}),'swing':p=>({o:Math.min(1,p*3),r:Math.sin(p*14)*(1-p)*18,org:'50% 0%'})});
@@ -1896,11 +1898,16 @@ function edXfade(type){if(!type)return;const c=ED.clips.find(x=>x.id===ED.sel);i
 const COMP_TPL_FILE="<!DOCTYPE html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n<title>Mod\u00e8le de composition WDSCS</title>\n<!--\n=====================================================================\n MOD\u00c8LE DE COMPOSITION ANIM\u00c9E \u2014 Wise Design Smart Church System\n Importez ce fichier dans Montage \u2192 \u00ab \u2b06 Importer .html \u00bb\n (ou collez le contenu dans \u00ab \u00c9diter le code \u00bb d'une composition).\n=====================================================================\n R\u00c8GLES\n \u2022 Tout est calcul\u00e9 \u00e0 partir du TEMPS : aucune animation CSS/JS n'est n\u00e9cessaire.\n \u2022 Utilisez les unit\u00e9s cqw / cqh (1cqw = 1 % de la largeur, 1cqh = 1 % de la hauteur)\n   pour que la composition marche en 16:9, 9:16, 1:1, 4:5\u2026\n \u2022 Polices : celles install\u00e9es sur l'ordinateur (Arial, Georgia, Impact\u2026).\n \u2022 Images : {{media:NOM_DU_FICHIER}} (m\u00e9diath\u00e8que) ou {{media:logo}} (logo de l'\u00e9glise).\n\n ATTRIBUTS (\u00e0 mettre sur n'importe quel \u00e9l\u00e9ment)\n   data-start=\"1.5\"        d\u00e9but (secondes depuis le d\u00e9but du clip)\n   data-dur=\"3\"            dur\u00e9e de visibilit\u00e9 (sinon : jusqu'\u00e0 la fin du clip)\n   data-anim=\"...\"         animation d'entr\u00e9e :\n        fade | fade-up | fade-down | slide-left | slide-right | scale-in | pop |\n        blur-in | reveal-left | reveal-up | rotate-in | grow-x | typewriter\n   data-anim-dur=\"0.7\"     dur\u00e9e de l'animation d'entr\u00e9e\n   data-ease=\"out|io|back|expo|lin\"   courbe d'acc\u00e9l\u00e9ration\n   data-out=\"fade|slide-up|scale-out\" animation de sortie (0,4 s avant la fin)\n   data-split=\"words|chars\"  d\u00e9coupe le texte : chaque mot/lettre s'anime en cascade\n   data-stagger=\"0.1\"      d\u00e9calage entre mots/lettres\n   data-count-from=\"10\" data-count-to=\"0\"   compteur anim\u00e9 (nombre)\n   data-scroll=\"1\" data-speed=\"9\"           d\u00e9filement vertical (g\u00e9n\u00e9rique)\n VARIABLES CSS disponibles : var(--t) = secondes, var(--p) = progression 0\u21921 du clip\n=====================================================================\n-->\n<style>\n  .r{width:100%;height:100%;background:linear-gradient(135deg,#0b3d91,#6d28d9);\n     display:flex;flex-direction:column;align-items:center;justify-content:center;\n     color:#fff;font-family:Arial,sans-serif;text-align:center;padding:6cqw;box-sizing:border-box}\n  .titre{font-size:7cqw;font-weight:800;line-height:1.05}\n  .barre{width:14cqw;height:.7cqw;background:#facc15;margin:3cqh 0;border-radius:1cqw}\n  .sous{font-size:2.6cqw;opacity:.92}\n  .compteur{font-size:12cqw;font-weight:900;margin-top:4cqh}\n  .logo{width:16cqh;height:16cqh;object-fit:contain;margin-bottom:3cqh}\n</style>\n\n<div class=\"r\">\n  <img class=\"logo\" src=\"{{media:logo}}\" data-anim=\"pop\" data-start=\"0\" data-ease=\"back\">\n  <div class=\"titre\" data-anim=\"blur-in\" data-split=\"words\" data-stagger=\".12\" data-start=\".3\">Votre titre ici</div>\n  <div class=\"barre\" data-anim=\"grow-x\" data-start=\"1.1\"></div>\n  <div class=\"sous\" data-anim=\"fade-up\" data-start=\"1.3\">Votre sous-titre</div>\n  <div class=\"compteur\" data-count-from=\"10\" data-count-to=\"0\" data-start=\"1.6\" data-anim=\"fade\"></div>\n</div>\n</html>\n";
 function edTplDownload(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([COMP_TPL_FILE],{type:'text/html'}));a.download='wdscs-composition-modele.html';document.body.appendChild(a);a.click();a.remove();toast('✔ wdscs-composition-modele.html')}
 async function edImportHtml(files){for(const f of Array.from(files||[])){const t=await f.text();if(/\.json$/i.test(f.name)||/^\s*[\[{]/.test(t)){const arr=hfParse(t,f.name).filter(x=>x.kind==='hf');if(!arr.length){toast(tr3('Aucun design reconnu dans ce fichier','Ningún diseño reconocido','No design recognised in this file'));continue}edOpen();arr.forEach(x=>{const c=hfClip(x);edAdd({type:'html',track:1,name:x.name.slice(0,40),start:edNextStart(1),dur:c.dur,html:c.html,cw:c.cw,ch:c.ch})});continue}
-  const d=new DOMParser().parseFromString(t,'text/html');
-  d.querySelectorAll('script').forEach(x=>x.remove());
-  const css=Array.from(d.querySelectorAll('style')).map(x=>'<style>'+x.textContent.replace(/html\s*,\s*body\s*\{/g,'.comp-root{').replace(/body\s*>/g,'.comp-root>').replace(/(^|\})\s*body\s*\{/g,'$1.comp-root{')+'</style>').join(''),body=d.body.innerHTML.replace(/<style[\s\S]*?<\/style>/g,'');
-  const B=d.body.dataset,secs=[...d.body.querySelectorAll('[data-start]')].filter(e=>e.dataset.duration||e.dataset.dur);let dur=+B.duration||0;if(!dur&&secs.length)dur=Math.max(...secs.map(e=>(+e.dataset.start||0)+(+e.dataset.duration||+e.dataset.dur||0)));
-  edOpen();edAdd({type:'html',track:1,name:f.name.replace(/\.html?$/,'').slice(0,40),start:edNextStart(0),dur:dur||5,html:css+body,cw:+B.width||0,ch:+B.height||0})}}
+  /* Full HyperFrames schema: normalize + multi-scene split when sections are sequential */
+  try{
+    const designs=hfFromHtml(t,f.name);
+    if(designs&&designs.length>1){edOpen();designs.forEach(x=>{const c=hfClip(x);const N=hfNormalizeDoc('<style>'+(x.css||'')+'</style>'+(x.tpl||''),{});edAdd({type:'html',track:1,name:x.name.slice(0,40),start:edNextStart(1),dur:c.dur||N.dur||5,html:N.html||c.html,cw:N.w||c.cw,ch:N.h||c.ch})});toast('✔ '+designs.length+' '+tr3('scènes HyperFrames','escenas HyperFrames','HyperFrames scenes'));continue}
+  }catch(e){console.warn(e)}
+  const N=hfNormalizeDoc(t,{});
+  const hasScript=/<script[\s>]/i.test(N.html);
+  edOpen();edAdd({type:'html',track:1,name:f.name.replace(/\.html?$/,'').slice(0,40),start:edNextStart(0),dur:N.dur||5,html:N.html,cw:N.w||0,ch:N.h||0,_livePref:hasScript?1:0});
+  toast('✔ HyperFrames · '+Math.round(N.dur)+'s · '+N.w+'×'+N.h+(N.id?' · '+N.id:''))
+}}
 function edAddComp(tpl,props){const T0=COMP_T[tpl]||COMP_T.title;return edAdd({type:'comp',track:1,name:T0.n,tpl,props:Object.assign({},T0.p,props||{}),start:edNextStart(0)>0&&ED.t===0?edNextStart(0):Math.min(ED.t,edTotal()),dur:4})}
 function edProps(k,v){const c=ED.clips.find(x=>x.id===ED.sel);if(!c)return;c.props=Object.assign({},c.props,{[k]:v});c._k=null;edSave();edDraw(ED.t)}
 function edToHtml(){const c=ED.clips.find(x=>x.id===ED.sel);if(!c||c.type!=='comp')return;c.html=compSource(c);c.type='html';c._k=null;edSave();edUI()}
@@ -2180,7 +2187,7 @@ function edInsp(){const el=$('edIn');if(!el)return;const c=ED.clips.find(x=>x.id
   if(c.type==='html'){const F=tplFields(c.html||'');if(F.length)h+=`<b style="display:block;margin-top:6px">🧩 ${T('Champs dynamiques','Campos dinámicos','Dynamic fields')}</b>`+F.map(f=>{const v=(c.props&&c.props[f.n]!=null)?c.props[f.n]:f.d;return f.t==='color'?`<label style="display:flex;justify-content:space-between;margin:4px 0">${esc(f.n)}<input type="color" value="${esc(v||'#ffffff')}" oninput="edProps('${esc(f.n)}',this.value)"></label>`:(f.t==='image'||f.t==='video')?`<label style="display:block;margin:4px 0">${esc(f.n)} <input type="file" accept="image/*,video/*" onchange="tplFileData(this.files[0]).then(d=>{edProps('${esc(f.n)}',d)})"></label>`:`<label style="display:block;margin:4px 0">${esc(f.n)}<textarea rows="1" style="width:100%" oninput="edProps('${esc(f.n)}',this.value)">${esc(v)}</textarea></label>`}).join('')}
   if(c.type==='html'){const A=edAutoFields(c.html||'');if(A.length)h+=`<b style="display:block;margin-top:8px">✏️ ${T('Textes et images du modèle','Textos e imágenes de la plantilla','Template texts & images')}</b>`+A.map((f,i)=>f.k==='img'?`<div style="display:flex;gap:6px;align-items:center;margin:4px 0"><span style="width:44px;height:30px;border-radius:5px;background:#1a2238 center/cover url('${esc(f.v.startsWith('data:')||/^(blob|https?):/.test(f.v)?f.v:'')}')"></span><button class="sm" onclick="edAutoPick(${i})">🖼 ${T('Changer l’image','Cambiar imagen','Change image')}</button></div>`:`<label style="display:block;margin:4px 0"><small style="color:#8b95b8">${T('Texte','Texto','Text')} ${i+1}</small><textarea rows="${f.v.length>60?3:1}" style="width:100%" oninput="edAutoSet(${i},this.value)">${esc(f.v)}</textarea></label>`).join('');
     h+=`<button class="sm" style="margin:8px 0" onclick="ED.code=!ED.code;edInsp()">&lt;/&gt; ${ED.code?T('Masquer le code','Ocultar código','Hide code'):T('Code (avancé)','Código (avanzado)','Code (advanced)')}</button>`;
-    if(ED.code)h+=`<textarea rows="10" style="width:100%;font:11px monospace" onchange="edProp('html',this.value);edInsp()">${esc(c.html)}</textarea><div style="color:#8b95b8;font-size:11px">${T('data-start, data-dur, data-anim, data-split, data-stagger, data-count-from/to, {{media:NOM}}, unités cqw/cqh','data-start, data-dur, data-anim, data-split, data-stagger, data-count-from/to, {{media:NOMBRE}}, unidades cqw/cqh','data-start, data-dur, data-anim, data-split, data-stagger, data-count-from/to, {{media:NAME}}, cqw/cqh units')}</div>`}
+    if(ED.code)h+=`<textarea rows="10" style="width:100%;font:11px monospace" onchange="edProp('html',this.value);edInsp()">${esc(c.html)}</textarea><div style="color:#8b95b8;font-size:11px">${T('HyperFrames : data-composition-id, data-start, data-duration, class=clip, __timelines · WDSCS : data-dur, data-anim, data-fx, data-say, {{media:NOM}}, cqw/cqh','HyperFrames: data-composition-id, data-start, data-duration, class=clip · WDSCS: data-dur, data-anim, data-fx','HyperFrames: data-composition-id, data-start, data-duration, class=clip · WDSCS: data-dur, data-anim, data-fx, cqw/cqh')}</div>`}
   if(c.type!=='audio'){h+=sl('op',T('Opacité','Opacidad','Opacity'),0,100)+sl('sc',T('Échelle (%)','Escala (%)','Scale (%)'),20,300)+sl('x','X',-100,100)+sl('y','Y',-100,100);
     if(c.type!=='text'){const f=c.fx||{},fs=(k,l,mn,mx,d)=>`<label style="display:block;margin:3px 0">${l} <input type="range" min="${mn}" max="${mx}" value="${f[k]==null?d:f[k]}" oninput="edFx('${k}',+this.value)" style="width:100%"></label>`,trs=k=>`<select onchange="edProp('${k}',this.value)">${ED_TRS.map(o=>`<option value="${o[0]}" ${(c[k]||'none')===o[0]?'selected':''}>${o[1]}</option>`).join('')}</select>`;
       h+=`<div style="margin-top:8px;border-top:1px solid #243;padding-top:6px"><b>${T('Transitions','Transiciones','Transitions')}</b>
@@ -3322,13 +3329,97 @@ const HF_DEF={'speaker.name':'Prophète Josias','speaker.role':'Pasteur principa
 function hfFields(html){const tp=document.createElement('template');tp.innerHTML=html;const w=document.createTreeWalker(tp.content,NodeFilter.SHOW_TEXT),ns=[];let n;while(n=w.nextNode())ns.push(n);const F={};let i=0;
   ns.forEach(n=>{const p=n.parentNode&&n.parentNode.nodeName;if(/^(STYLE|SCRIPT|TEMPLATE)$/.test(p))return;const m=n.nodeValue.match(/^(\s*)([\s\S]*?)(\s*)$/);if(!m[2]||i>=16)return;i++;const k='f'+i;F[k]=m[2];n.nodeValue=m[1]+'{{'+k+'}}'+m[3]});
   return{tpl:tp.innerHTML,fields:F}}
+
+/* ===== HyperFrames (heygen.com) full schema compatibility =====
+   Official attributes supported:
+   Root: data-composition-id, data-start, data-duration, data-width, data-height, data-no-timeline, data-composition-variables
+   Clips: id, class="clip", data-start (absolute or "id + n" / "id - n"), data-duration, data-track-index
+   Media: data-media-start, data-playback-start, data-playback-rate, data-volume, data-fade-in, data-fade-out, data-has-audio
+   Nested: data-composition-src, data-variable-values, data-playback-start
+   Animation: window.__timelines[id] (GSAP paused timeline), __hf.seek / setHyperframeTime
+   WDSCS extensions kept: data-dur, data-anim, data-fx, data-say, data-out, data-split, cqw/cqh
+*/
+function hfResolveTiming(root){
+  const els=[...root.querySelectorAll('[data-start]')];
+  const byId={};els.forEach(e=>{if(e.id)byId[e.id]=e});
+  const memo={},vis=new Set();
+  function endOf(id){const e=byId[id];if(!e)return null;const s=startOf(e);const d=+(e.getAttribute('data-duration')||e.getAttribute('data-dur')||0);return s==null?null:s+d}
+  function startOf(el){
+    if(memo[el.id||el]!==undefined)return memo[el.id||el];
+    const raw=(el.getAttribute('data-start')||'0').trim();
+    if(/^-?\d+(\.\d+)?$/.test(raw)){const v=+raw;if(el.id)memo[el.id]=v;return v}
+    const m=raw.match(/^([A-Za-z_][\w-]*)\s*([+\-])\s*(\d+(?:\.\d+)?)$/)||raw.match(/^([A-Za-z_][\w-]*)$/);
+    if(!m){if(el.id)memo[el.id]=0;return 0}
+    const id=m[1];if(vis.has(id)){if(el.id)memo[el.id]=0;return 0}
+    vis.add(id);const base=endOf(id);vis.delete(id);
+    if(base==null){if(el.id)memo[el.id]=0;return 0}
+    const v=m[2]?base+(m[2]==='+'?+m[3]:-+m[3]):base;if(el.id)memo[el.id]=v;return v}
+  els.forEach(el=>{const s=startOf(el);el.setAttribute('data-start',String(+s.toFixed(4)));
+    if(!el.hasAttribute('data-dur')&&el.hasAttribute('data-duration'))el.setAttribute('data-dur',el.getAttribute('data-duration'));
+    if(!el.hasAttribute('data-duration')&&el.hasAttribute('data-dur'))el.setAttribute('data-duration',el.getAttribute('data-dur'));
+  });
+}
+function hfApplyVariables(doc,vars){
+  if(!vars||typeof vars!=='object')return;
+  doc.querySelectorAll('[data-var-text]').forEach(el=>{const k=el.getAttribute('data-var-text');if(k in vars)el.textContent=String(vars[k])});
+  doc.querySelectorAll('[data-var-src]').forEach(el=>{const k=el.getAttribute('data-var-src');if(k in vars)el.setAttribute('src',String(vars[k]))});
+  doc.querySelectorAll('[data-hf-src]').forEach(el=>{const k=el.getAttribute('data-hf-src');if(k in vars)el.setAttribute('src',String(vars[k]))});
+  /* CSS custom properties on root */
+  const root=doc.documentElement||doc.body;Object.keys(vars).forEach(k=>{try{root.style.setProperty('--'+k,String(vars[k]))}catch{}});
+  /* simple {{var}} text substitution in text nodes of [data-bind] */
+  doc.querySelectorAll('[data-bind]').forEach(el=>{let s=el.getAttribute('data-bind')||el.textContent;Object.keys(vars).forEach(k=>{s=s.split('{{'+k+'}}').join(String(vars[k]))});el.textContent=s});
+}
+function hfParseVarsAttr(s){if(!s)return{};try{const j=JSON.parse(s);if(Array.isArray(j)){const o={};j.forEach(x=>{if(x&&x.id!=null)o[x.id]=x.default!=null?x.default:''});return o}return j&&typeof j==='object'?j:{}}catch{return{}}}
+function hfNormalizeDoc(html,opts){
+  opts=opts||{};
+  const d=new DOMParser().parseFromString(String(html||''),'text/html');
+  /* drop remote scripts that would break offline (keep inline for live engine) */
+  if(opts.stripRemoteScripts)d.querySelectorAll('script[src]').forEach(s=>{const src=s.getAttribute('src')||'';if(/^https?:/i.test(src)&&!/gsap|anime|lottie|three/i.test(src))s.remove()});
+  /* composition root meta */
+  const root=d.querySelector('[data-composition-id]')||d.querySelector('#root')||d.body;
+  let W=+(root&&(root.getAttribute('data-width')||root.dataset.width))||0;
+  let H=+(root&&(root.getAttribute('data-height')||root.dataset.height))||0;
+  let Dur=+(root&&(root.getAttribute('data-duration')||root.dataset.duration))||0;
+  if(!W){const mv=(d.querySelector('meta[name=viewport]')||{}).content||'';const m=String(mv).match(/width=(\d+)/);if(m)W=+m[1]}
+  if(!W)W=+(d.body&&d.body.dataset.width)||1920;if(!H)H=+(d.body&&d.body.dataset.height)||Math.round(W*9/16);
+  if(!Dur){/* infer from max clip end */let mx=0;d.querySelectorAll('[data-start]').forEach(e=>{const s=+(e.getAttribute('data-start')||0)||0;const du=+(e.getAttribute('data-duration')||e.getAttribute('data-dur')||3)||0;if(s+du>mx)mx=s+du});Dur=mx||8}
+  if(root){if(!root.getAttribute('data-width'))root.setAttribute('data-width',W);if(!root.getAttribute('data-height'))root.setAttribute('data-height',H);if(!root.getAttribute('data-duration'))root.setAttribute('data-duration',Dur);if(!root.getAttribute('data-start'))root.setAttribute('data-start','0')}
+  /* alias data-duration <-> data-dur everywhere */
+  d.querySelectorAll('[data-duration]').forEach(e=>{if(!e.hasAttribute('data-dur'))e.setAttribute('data-dur',e.getAttribute('data-duration'))});
+  d.querySelectorAll('[data-dur]').forEach(e=>{if(!e.hasAttribute('data-duration'))e.setAttribute('data-duration',e.getAttribute('data-dur'))});
+  /* class=clip visibility contract: ensure timed elements have data-start */
+  d.querySelectorAll('.clip').forEach(e=>{if(!e.hasAttribute('data-start'))e.setAttribute('data-start','0');if(!e.hasAttribute('data-duration')&&!e.hasAttribute('data-dur'))e.setAttribute('data-duration','3')});
+  /* media defaults */
+  d.querySelectorAll('video[data-start],audio[data-start]').forEach(e=>{
+    if(!e.hasAttribute('data-media-start')&&e.hasAttribute('data-playback-start'))e.setAttribute('data-media-start',e.getAttribute('data-playback-start'));
+    if(!e.hasAttribute('playsinline')&&e.tagName==='VIDEO')e.setAttribute('playsinline','');
+  });
+  /* relative timing resolution */
+  try{hfResolveTiming(d.body||root)}catch(e){console.warn('hf timing',e)}
+  /* variables */
+  const decl=hfParseVarsAttr((d.documentElement&&d.documentElement.getAttribute('data-composition-variables'))||(d.body&&d.body.getAttribute('data-composition-variables'))||'');
+  const vals=Object.assign({},decl,opts.variables||{});
+  try{hfApplyVariables(d,vals)}catch(e){}
+  /* inject HF runtime shim for seek + clip visibility (works with or without GSAP) */
+  const shim=`<script>(function(){if(window.__hf)return;var T=0;function showClips(t){document.querySelectorAll('[data-start]').forEach(function(el){if(el.hasAttribute('data-composition-id')&&el===document.querySelector('[data-composition-id]'))return;var s=parseFloat(el.getAttribute('data-start')||0)||0;var d=parseFloat(el.getAttribute('data-duration')||el.getAttribute('data-dur')||1e9)||1e9;var on=t>=s-1e-4&&t<s+d-1e-4;el.style.visibility=on?'visible':'hidden';el.style.opacity=on?'':'0';if(on)el.classList.add('active','hf-on');else el.classList.remove('active','hf-on');if(el.tagName==='VIDEO'||el.tagName==='AUDIO'){try{var ms=parseFloat(el.getAttribute('data-media-start')||el.getAttribute('data-playback-start')||0)||0;var rate=parseFloat(el.getAttribute('data-playback-rate')||1)||1;var local=Math.max(0,(t-s)*rate+ms);if(isFinite(local)&&Math.abs((el.currentTime||0)-local)>0.08)el.currentTime=local;if(on&&el.paused&&!el._hfLock){el._hfLock=1;el.play().catch(function(){}).then(function(){el.pause();el._hfLock=0})}else if(!on)el.pause()}catch(e){}}});var tls=window.__timelines||{};Object.keys(tls).forEach(function(k){try{var tl=tls[k];tl.pause&&tl.pause();(tl.seek||tl.time).call(tl,t,false)}catch(e){}})}
+window.__hf={seek:function(t){T=+t||0;showClips(T)},getTime:function(){return T},version:'wdscs-hf-1'};window.setHyperframeTime=window.__hf.seek;showClips(0)})();<\/script>`;
+  if(!/window\.__hf\s*=/.test(html)&&!opts.noShim){
+    if(d.body)d.body.insertAdjacentHTML('beforeend',shim);else d.documentElement.insertAdjacentHTML('beforeend',shim);
+  }
+  /* ensure root sizing for offline SVG path */
+  if(root&&root!==d.body){root.style.width=root.style.width||(W+'px');root.style.height=root.style.height||(H+'px');root.style.position=root.style.position||'relative';root.style.overflow=root.style.overflow||'hidden'}
+  const out='<!DOCTYPE html><html'+(d.documentElement.getAttribute('data-composition-variables')?' data-composition-variables=\''+d.documentElement.getAttribute('data-composition-variables').replace(/'/g,'&#39;')+'\'':'')+'><head>'+d.head.innerHTML+'</head><body'+(d.body.getAttribute('data-width')?' data-width="'+W+'"':'')+(d.body.getAttribute('data-height')?' data-height="'+H+'"':'')+(d.body.getAttribute('data-duration')?' data-duration="'+Dur+'"':'')+'>'+d.body.innerHTML+'</body></html>';
+  return {html:out,w:W,h:H,dur:Dur,id:(root&&root.getAttribute('data-composition-id'))||'main',vars:vals};
+}
 function hfFromHtml(txt,fname){const d=new DOMParser().parseFromString(txt,'text/html');
   const fonts=[...d.querySelectorAll('link[rel~=stylesheet]')].map(l=>l.getAttribute('href')||'').filter(h=>/^https?:/i.test(h));
   const css=[...d.querySelectorAll('style')].map(s=>s.textContent).join('\n').replace(/@import[^;]*;/g,'');
-  const B=d.body,bd=B.dataset;let W=+bd.width||0,H=+bd.height||0;
+  try{const N=hfNormalizeDoc(txt,{noShim:true});if(N){/* use normalized attrs on a fresh parse */} }catch(e){}
+  const B=d.body,bd=B.dataset;let W=+bd.width||+(d.querySelector('[data-width]')&&d.querySelector('[data-width]').getAttribute('data-width'))||0,H=+bd.height||+(d.querySelector('[data-height]')&&d.querySelector('[data-height]').getAttribute('data-height'))||0;
   if(!W){const m=css.match(/(?:html\s*,\s*)?body\s*\{[^}]*?width\s*:\s*(\d{3,5})px[^}]*?height\s*:\s*(\d{3,5})px/);if(m){W=+m[1];H=+m[2]}}
   if(!W){const mv=(d.querySelector('meta[name=viewport]')||{getAttribute(){return''}}).getAttribute('content')||'',m=mv.match(/width=(\d{3,5})/);if(m){W=+m[1];H=Math.round(W*9/16)}}
   W=W||1280;H=H||Math.round(W*9/16);
+  try{hfResolveTiming(B)}catch(e){}
   const title=(d.title||fname||'Design').replace(/\.[^.]+$/,'').replace(/^\d+-/,'').replace(/_/g,' ').trim();
   let secs=[...B.children].filter(e=>e.hasAttribute('data-start')&&!/^(SCRIPT|STYLE)$/.test(e.tagName));
   const names=[];if(secs.length){let last='';B.childNodes.forEach(n=>{if(n.nodeType===8)last=n.nodeValue;else if(secs.includes(n)){names.push(last);last=''}})}
@@ -3338,7 +3429,7 @@ function hfFromHtml(txt,fname){const d=new DOMParser().parseFromString(txt,'text
   const mk=(nm,markup,dur)=>{const f=hfFields(markup);out.push({id:'',name:hfNm(nm),kind:'hf',v:{},w:W,h:H,dur:dur||5,over,hold:over,css,tpl:f.tpl,fields:f.fields,fonts,src:fname})};
   if(secs.length){secs.forEach((s,i)=>{const sc=s.cloneNode(true);sc.setAttribute('data-start','0');let nm=(names[i]||'').replace(/[=\-—]{2,}/g,' ').replace(/\(\s*\d[^)]*\)/g,'').replace(/^\s*(SC[ÈE]NE|SCENE|STYLE)\s*\d+\s*[:\-—]?\s*/i,'').replace(/\s+/g,' ').trim();
       if(!nm)nm=sc.getAttribute('data-say')||'';nm=nm?title+' — '+nm:title+' — '+(i+1);mk(nm,sc.outerHTML,+s.dataset.duration||5)})}
-  else{const c=B.cloneNode(true);c.querySelectorAll('script').forEach(x=>x.remove());mk(title,c.innerHTML,+bd.duration||8)}
+  else{const c=B.cloneNode(true);/* keep scripts for live GSAP path when re-imported as full html */;const rootDur=+(d.querySelector('[data-composition-id]')&&d.querySelector('[data-composition-id]').getAttribute('data-duration'))||+bd.duration||0;let mx=rootDur;if(!mx){c.querySelectorAll('[data-start]').forEach(e=>{const s=+(e.getAttribute('data-start')||0),du=+(e.getAttribute('data-duration')||e.getAttribute('data-dur')||0);if(s+du>mx)mx=s+du})}mk(title,c.innerHTML,mx||8)}
   return out}
 function hfNm(s){return String(s||'').replace(/\s+/g,' ').trim().slice(0,90)||'Design'}
 function hfFromDesign(x){const fonts=[];const fam=[...new Set(Object.values(x.fonts||{}).filter(v=>typeof v==='string'&&v))];if(fam.length)fonts.push('https://fonts.googleapis.com/css2?'+fam.map(f=>'family='+encodeURIComponent(f).replace(/%20/g,'+')+':wght@400;500;700').join('&')+'&display=swap');
@@ -5980,7 +6071,7 @@ function edTransUI(fa,fb){let o=$('edTrP');if(!o){o=document.createElement('div'
 
 /* ===== Moteur HTML « navigateur » : exécute scripts / canvas / CSS / animations dans un iframe isolé (sandbox) ===== */
 const WLIVE={};
-const compNeedsLive=c=>/<script[\s>]/i.test(String(c.html||''))||/<canvas[\s>]/i.test(String(c.html||''));
+const compNeedsLive=c=>c._livePref||/<script[\s>]/i.test(String(c.html||''))||/<canvas[\s>]/i.test(String(c.html||''))||/__timelines|data-composition-id|gsap\./i.test(String(c.html||''));
 const LIVE_PRE=function(){var VT=0,q=[],n=0;window.requestAnimationFrame=function(f){q.push(f);return ++n};window.cancelAnimationFrame=function(){};
   performance.now=function(){return VT*1000};Date.now=function(){return 1.7e12+VT*1000};
   window.__wd_adv=function(to){var k=0;while(VT<to-1e-6&&k<6000){VT=Math.min(to,VT+1/30);var a=q;q=[];a.forEach(function(f){try{f(VT*1000)}catch(e){}});k++}};
