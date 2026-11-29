@@ -6165,10 +6165,32 @@ function camTorchSend(id,mode){send({type:'camTorch',to:id,mode});toast('🔦 '+
 function camReconn(id){const c=CAMS[id];if(c){c.asked=Date.now();c.stall=0}send({type:'camWant',to:id});toast('↻ Reconnexion…')}
 /* ===== Surveillance réseau : la caméra et la régie se reconnectent seules ===== */
 const CW={lt:-1,fz:0,dc:0};
-setInterval(()=>{if(MODE!=='camera')return;
+setInterval(()=>{
+  if(MODE!=='camera')return;
   if(CAMSTREAM&&CAMSTREAM.getVideoTracks().every(t=>t.readyState==='ended')){startCam();return}
-  const v=$('camVid');if(v&&CAMSTREAM&&!document.hidden){if(v.currentTime===CW.lt&&v.currentTime>0)CW.fz++;else CW.fz=0;CW.lt=v.currentTime;if(CW.fz>=4){CW.fz=0;toast('Caméra figée — redémarrage');startCam();return}}
-  if(PAIRED&&CAMSTREAM){const st=CPC&&CPC.connectionState;if(!CPC||['failed','closed'].includes(st)){CW.dc=(CW.dc||0)+1;if(CW.dc>=2){CW.dc=0;camOffer()}}else if(st==='disconnected'){CW.dc=(CW.dc||0)+1;if(CW.dc===4){try{CPC.restartIce&&CPC.restartIce()}catch{}}if(CW.dc>=10){CW.dc=0;camOffer()}}else if(st==='connected'||st==='completed'){CW.dc=0}else{CW.dc=(CW.dc||0)+1;if(CW.dc>=12){CW.dc=0;camOffer()}}},3000);
+  const v=$('camVid');
+  if(v&&CAMSTREAM&&!document.hidden){
+    if(v.currentTime===CW.lt&&v.currentTime>0)CW.fz++;else CW.fz=0;
+    CW.lt=v.currentTime;
+    if(CW.fz>=4){CW.fz=0;toast('Caméra figée — redémarrage');startCam();return}
+  }
+  if(PAIRED&&CAMSTREAM){
+    const st=CPC&&CPC.connectionState;
+    if(!CPC||['failed','closed'].includes(st)){
+      CW.dc=(CW.dc||0)+1;
+      if(CW.dc>=2){CW.dc=0;camOffer()}
+    }else if(st==='disconnected'){
+      CW.dc=(CW.dc||0)+1;
+      if(CW.dc===4){try{CPC.restartIce&&CPC.restartIce()}catch(e){}}
+      if(CW.dc>=10){CW.dc=0;camOffer()}
+    }else if(st==='connected'||st==='completed'){
+      CW.dc=0;
+    }else{
+      CW.dc=(CW.dc||0)+1;
+      if(CW.dc>=12){CW.dc=0;camOffer()}
+    }
+  }
+},3000);
 addEventListener('online',()=>{if(MODE==='camera'){setTimeout(()=>{try{if(!CAMSTREAM||CAMSTREAM.getTracks().every(t=>t.readyState==='ended'))startCam();else if(camIdle())camOffer()}catch{}},800)}});
 setInterval(async()=>{if(MODE!=='host')return;for(const id in CAMS){const c=CAMS[id];if(!c.pc)continue;const st=c.pc.connectionState;
   if(['disconnected','failed','closed'].includes(st)){c.dcN=(c.dcN||0)+1;c.lost=true;if(c.dcN>=2&&Date.now()-(c.asked||0)>4000){c.asked=Date.now();send({type:'camWant',to:id})}}else c.dcN=0;
