@@ -935,6 +935,15 @@ body.ws-culte #pgBox{order:1}body.ws-culte #pvBox{order:2}
 body.ws-tv #camStrip{display:flex!important}
 body.ws-concert #camStrip{display:none!important}
 </style>
+<style id="ftFix">
+#wdFoot{display:flex!important;align-items:center;gap:10px;padding:0 150px 0 96px!important;height:42px;overflow:hidden;box-sizing:border-box}
+#wdFoot>*{flex:none}#wdFoot #ftL{flex:1 1 auto;min-width:0;overflow:hidden;justify-content:flex-start;flex-wrap:nowrap}
+#wdFoot #ftR{flex:none;justify-content:flex-end;flex-wrap:nowrap;gap:8px;padding-right:0!important}
+#wdFoot>*,#wdFoot #ftL>*,#wdFoot #ftR>*{white-space:nowrap}
+#wdFoot .ftm{display:none}@media(min-width:1750px){#wdFoot .ftm{display:block;flex:1 1 auto;text-align:center;overflow:hidden}}
+@media(max-width:1500px){#wdFoot #ftDate,#wdFoot .ftv,#wdFoot #ftLogo,#wdFoot #ftL b,#wdFoot #ftR b{display:none}#wdFoot button{padding-left:8px;padding-right:8px}}
+#tourBtn{z-index:30}
+</style>
 </head>
 <body>
 <script>window.__errs=[];window.addEventListener('error',function(e){window.__errs.push((e.message||'')+' @'+(e.lineno||''))});
@@ -1313,7 +1322,7 @@ const LS = { get(k, d) { try {
             return;
         const sp = ss.speak.bind(ss);
         ss.speak = function (u) {
-            if (LS.get('wcVoiceBad', 0)) {
+            if (LS.get('wcVoiceBad', 0) || window.__TAURI_INTERNALS__) {
                 try {
                     u.onend && u.onend({});
                 }
@@ -9628,7 +9637,7 @@ async function smartSave(blob, name) {
             console.warn('save_bytes', e);
         }
     }
-    if (window.showSaveFilePicker && !TAURI) {
+    if (window.showSaveFilePicker && !TAURI && !window.__noPicker) {
         try {
             const h = await showSaveFilePicker({ suggestedName: name });
             const w = await h.createWritable();
@@ -9714,7 +9723,10 @@ async function capVideo() {
         mr.ondataavailable = e => { if (e.data.size)
             ch.push(e.data); };
         mr.onstop = () => { alive = false; clearInterval(tm); st.getTracks().forEach(t => t.stop()); CAPR = null; if (CAPR_EV)
-            CAPR_EV(); const blob = new Blob(ch, { type: mt || 'video/webm' }); CAPLAST = { blob, ext, cur, clk, w: W, h: H, dur: (Date.now() - t0) / 1000 }; capSave(blob, ext); capUI(); toast('🎬 ' + tr3('Capture prête — « Envoyer au Montage » pour ajouter effets de clic, surbrillance…', 'Captura lista — «Enviar a Montaje» para efectos de clic…', 'Capture ready — “Send to Editor” to add click effects…')); };
+            CAPR_EV(); const blob = new Blob(ch, { type: mt || 'video/webm' }); CAPLAST = { blob, ext, cur, clk, w: W, h: H, dur: (Date.now() - t0) / 1000 }; capSave(blob, ext).then(p => { CAPLAST.path = p; try {
+            window.recDone && window.recDone(p, blob, ext);
+        }
+        catch (_a) { } }); capUI(); toast('🎬 ' + tr3('Capture prête — « Envoyer au Montage » pour ajouter effets de clic, surbrillance…', 'Captura lista — «Enviar a Montaje» para efectos de clic…', 'Capture ready — “Send to Editor” to add click effects…')); };
         st.getVideoTracks()[0].onended = () => { if (CAPR)
             CAPR.stop(); };
         mr.start(1000);
@@ -15661,6 +15673,17 @@ async function compLiveFrame(c, t, W, H, _again) {
         await im.decode();
     }
     catch (_f) { }
+    {
+        const o2 = c._lv2;
+        c._lv2 = c._lv1;
+        c._lv1 = im;
+        if (o2 && o2 !== im) {
+            try {
+                o2.src = '';
+            }
+            catch (_h) { }
+        }
+    }
     c._img = im;
     c._fail = 0;
     c._livedOnce = 1;
@@ -15674,7 +15697,7 @@ async function compLiveFrame(c, t, W, H, _again) {
             try {
                 toast('⚠ ' + tr3('Composition lourde : rendu allégé (résolution réduite)', 'Composición pesada: render reducido', 'Heavy composition: reduced-resolution render'));
             }
-            catch (_h) { }
+            catch (_j) { }
         }
     }
     return im;
@@ -16751,6 +16774,14 @@ window.CMD_EXTRA = () => {
             s.dataset.l = LANG;
             s.innerHTML = WS.map(x => `<button data-m="${x[0]}" onclick="wsMode('${x[0]}')">${esc(T(...x[1]))}</button>`).join('');
         }
+        try {
+            if (window.wsCur)
+                cur = window.wsCur();
+        }
+        catch (_b) { }
+        if (s.dataset.on === cur && s.dataset.l === LANG && s.querySelector('button.on'))
+            return;
+        s.dataset.on = cur;
         s.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === cur));
     }
     function lyBuild() {
@@ -17354,8 +17385,8 @@ window.CMD_EXTRA = () => {
 #wmC .mt .vu{position:absolute;left:6px;right:6px;bottom:6px;height:4px;border-radius:2px;background:#16233f;overflow:hidden}#wmC .mt .vu i{display:block;height:100%;width:0;background:linear-gradient(90deg,#22c55e 60%,#F5B82E)}
 #wmC .mid{flex:1;min-height:0;display:flex;gap:16px;padding:14px 20px;box-sizing:border-box}
 #wmC .bus{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
-#wmC .bus .scr{flex:none}
-#wmC .row6{display:flex;gap:6px}#wmC .row6 span{flex:1;text-align:center;padding:10px 0;border-radius:8px;background:#16233f;font-size:13px;font-weight:700;cursor:pointer}
+#wmC .bus{overflow:hidden}#wmC .bus .scr{flex:1 1 0;min-height:60px;width:auto;max-width:100%;aspect-ratio:16/9;align-self:center}#wmC .bus>*:not(.scr){flex:none}#wmC .mid{overflow:hidden}
+#wmC .row6{display:flex;gap:6px}#wmC .row6 span{flex:1;text-align:center;padding:8px 0;min-width:0;border-radius:8px;background:#16233f;font-size:13px;font-weight:700;cursor:pointer}
 #wmC .pvr span.on{background:#22c55e;color:#04210f;font-weight:800}#wmC .pgr span.on{background:#ff3b5c;font-weight:800}
 #wmC .tr{width:170px;flex:none;display:flex;flex-direction:column;gap:10px;justify-content:center}
 #wmC .tr button{border:0;color:#fff;border-radius:10px;height:40px;background:#16233f;font-size:13px;font-weight:700}
@@ -17861,7 +17892,7 @@ catch (e) { } return o.apply(this, arguments); }; })();
 #wmB .it .ct{display:flex;gap:4px;margin:3px 0}#wmB .it .ct span{border-radius:6px;background:#16233f;padding:2px 7px;font-size:12px}#wmB .it .ct span.on{background:#0878FF}
 #mTr{position:fixed;left:50%;bottom:56px;transform:translateX(-50%);z-index:99990;display:none;align-items:center;gap:6px;background:#0a1226ee;border:1px solid #223a68;border-radius:14px;padding:8px 12px;color:#fff;font:600 13px Inter,system-ui,sans-serif;box-shadow:0 10px 40px #000a}
 #mTr.on{display:flex}#mTr button{height:36px;min-width:40px;border-radius:9px;border:0;background:#16233f;color:#fff;font-size:16px;cursor:pointer}#mTr button.on{background:#0878FF}#mTr .nm{max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:6px}
-#wmC .mt .pvw2{position:absolute;left:0;top:0;right:0;bottom:0;display:grid;place-items:center;padding:6px;text-align:center;font:700 11px/1.15 Inter,sans-serif;color:#fff;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#0b1b4d,#1f4fd8 60%,#7c5cff);z-index:0}#wmC .mt .pvw2 img{max-width:60%;max-height:60%}#wmC .mt .n,#wmC .mt .t{z-index:2;position:relative}
+#wmC .mt .pvw2{position:absolute;left:0;top:0;right:0;bottom:0;display:grid;place-items:center;padding:6px;text-align:center;font:700 11px/1.15 Inter,sans-serif;color:#fff;border-radius:6px;overflow:hidden;background:linear-gradient(135deg,#0b1b4d,#1f4fd8 60%,#7c5cff);z-index:0}#wmC .mt .pvw2 img{max-width:60%;max-height:60%}#wmC .mt .pvw2 img.cov{position:absolute;left:0;top:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}#wmC .mt .n,#wmC .mt .t{z-index:2;position:relative}
 `;
     document.head.appendChild(css);
     let D = null, ST = { ref: '', a: 0, b: 0, res: null, msg: '' };
@@ -18121,8 +18152,8 @@ catch (e) { } return o.apply(this, arguments); }; })();
             h = '';
         }
         else if (/^media:/.test(k)) {
-            const m = HF[k.slice(6)];
-            h = m && mThumb(m) ? '<img src="' + mThumb(m) + '">' : esc(m ? m.name : '');
+            const m = HF[k.split(':')[1]] || HF[k.slice(6)];
+            h = m && mThumb(m) ? '<img class="cov" src="' + mThumb(m) + '">' : esc(m ? m.name : '');
         }
         else
             return; let o = t.querySelector('.pvw2'); if (!o) {
@@ -18209,16 +18240,68 @@ catch (e) { } return o.apply(this, arguments); }; })();
     }
     else
         c.classList.remove('on'); }
-    async function say(t, lang) { caption(t); let d = Math.max(1800, t.length * 62); if (DM.voice && window.speechSynthesis) {
+    let DAU = null;
+    async function cloudSay(t, lang) { try {
+        if (!LIC || !LIC.key)
+            return 0;
+        const l = (lang || '').slice(0, 2) || ({ fr: 'fr', es: 'es', en: 'en' }[LANG] || 'fr');
+        const { j } = await Promise.race([licCall('tts', { key: LIC.key, device: DEVID, text: t, lang: l }), new Promise((_, r) => setTimeout(() => r(new Error('timeout')), 9000))]);
+        if (!j || !j.ok)
+            return 0;
+        const bin = atob(j.b64), u = new Uint8Array(bin.length);
+        for (let k = 0; k < bin.length; k++)
+            u[k] = bin.charCodeAt(k);
+        const url = URL.createObjectURL(new Blob([u], { type: j.mime || 'audio/wav' }));
         try {
-            speechSynthesis.cancel();
-            const u = new SpeechSynthesisUtterance(t);
-            u.lang = lang || ({ fr: 'fr-FR', es: 'es-ES', en: 'en-US' }[typeof LANG !== 'undefined' ? LANG : 'fr'] || 'fr-FR');
-            u.rate = 1.02;
-            speechSynthesis.speak(u);
+            if (DAU) {
+                DAU.pause();
+                DAU = null;
+            }
         }
-        catch (e) { }
-    } await sleep(d); }
+        catch (_a) { }
+        const au = new Audio(url);
+        DAU = au;
+        au.volume = 1;
+        const dur = await new Promise(r => { au.onloadedmetadata = () => r(au.duration || 0); au.onerror = () => r(0); setTimeout(() => r(0), 3000); });
+        if (!dur)
+            return 0;
+        await au.play();
+        setTimeout(() => { try {
+            URL.revokeObjectURL(url);
+        }
+        catch (_a) { } }, (dur + 3) * 1000);
+        return dur * 1000;
+    }
+    catch (e) {
+        return 0;
+    } }
+    let dmVoiceNote = false;
+    async function say(t, lang) {
+        caption(t);
+        let d = Math.max(1800, t.length * 62);
+        if (DM.voice && (TAURI || LS.get('wcVoiceBad', 0))) {
+            const ms = await cloudSay(t, lang);
+            if (ms)
+                d = Math.max(d, ms + 300);
+            else if (!dmVoiceNote) {
+                dmVoiceNote = true;
+                toast('🔇 ' + tr3('Voix du navigateur désactivée dans l’EXE (elle fait planter WebView2). Pour une voix : activez la licence Pro (voix cloud). Sous-titres seulement.', 'Voz del navegador desactivada en el EXE (bloquea WebView2). Para voz: licencia Pro (voz en la nube). Solo subtítulos.', 'Browser voice is disabled in the EXE (it crashes WebView2). For voice: activate Pro license (cloud voice). Captions only.'));
+            }
+            await sleep(d);
+            return;
+        }
+        if (DM.voice && window.speechSynthesis) {
+            try {
+                speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(t);
+                u.lang = lang || ({ fr: 'fr-FR', es: 'es-ES', en: 'en-US' }[typeof LANG !== 'undefined' ? LANG : 'fr'] || 'fr-FR');
+                u.rate = 1.02;
+                speechSynthesis.speak(u);
+            }
+            catch (e) { }
+        }
+        await sleep(d);
+    }
     async function step(s) {
         if (!DM.run)
             return;
@@ -18280,6 +18363,12 @@ catch (e) { } return o.apply(this, arguments); }; })();
     }
     window.demoStop = function () { DM.run = false; try {
         speechSynthesis.cancel();
+    }
+    catch (e) { } try {
+        if (DAU) {
+            DAU.pause();
+            DAU = null;
+        }
     }
     catch (e) { } ['dmC', 'dmCap', 'dmStop'].forEach(i => { const e = document.getElementById(i); if (e)
         e.classList.remove('on'); }); };
@@ -18415,8 +18504,7 @@ catch (e) { } return o.apply(this, arguments); }; })();
             catch (_e) { }
             return LS.get('wcWs', '') || 'culte';
         }
-        setInterval(() => { const w = document.getElementById('wsSeg'); if (!w)
-            return; const c = cur(); w.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === c)); }, 500);
+        window.wsCur = cur;
     }
     catch (e) {
         console.warn('wsfocus', e);
@@ -18968,13 +19056,36 @@ catch (e) {
             return out;
         }
         const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-        function vfxRun(src, chain, lt, W, H) {
-            let cur = document.createElement('canvas');
-            cur.width = W;
-            cur.height = H;
-            let x = cur.getContext('2d');
+        const VXPOOL = {};
+        function vfxCv(key, i, W, H) { const k = key + i; let c = VXPOOL[k]; if (!c) {
+            c = VXPOOL[k] = document.createElement('canvas');
+        } if (c.width !== W || c.height !== H) {
+            c.width = W;
+            c.height = H;
+        } return c; }
+        const NZ = [];
+        function vfxNoise(i) { let n = NZ[i]; if (!n) {
+            n = NZ[i] = document.createElement('canvas');
+            n.width = n.height = 128;
+            const R = rng(i * 977 + 5), q = n.getContext('2d'), im = q.createImageData(128, 128);
+            for (let j = 0; j < im.data.length; j += 4) {
+                const v = R() * 255;
+                im.data[j] = im.data[j + 1] = im.data[j + 2] = v;
+                im.data[j + 3] = 255;
+            }
+            q.putImageData(im, 0, 0);
+        } return n; }
+        function vfxRun(src, chain, lt, W, H, key) {
+            key = key || 'k';
+            let cur = vfxCv(key, 0, W, H), x = cur.getContext('2d');
+            x.setTransform(1, 0, 0, 1, 0, 0);
+            x.filter = 'none';
+            x.globalAlpha = 1;
+            x.globalCompositeOperation = 'source-over';
+            x.clearRect(0, 0, W, H);
             x.drawImage(src, 0, 0, W, H);
-            const next = fn => { const c = document.createElement('canvas'); c.width = W; c.height = H; const q = c.getContext('2d'); fn(q, cur); cur = c; x = q; };
+            let flip = 0;
+            const next = fn => { flip ^= 1; const c = vfxCv(key, flip, W, H), q = c.getContext('2d'); q.setTransform(1, 0, 0, 1, 0, 0); q.filter = 'none'; q.globalAlpha = 1; q.globalCompositeOperation = 'source-over'; q.imageSmoothingEnabled = true; q.fillStyle = '#000'; q.clearRect(0, 0, W, H); fn(q, cur); q.filter = 'none'; q.globalAlpha = 1; q.globalCompositeOperation = 'source-over'; cur = c; x = q; };
             const R = rng(Math.floor(lt * 24) * 7919 + 13);
             for (const f of chain) {
                 const a = f.a;
@@ -19010,11 +19121,7 @@ catch (e) {
                             break;
                         case 'grain':
                         case 'noise':
-                            next((q, s) => { q.drawImage(s, 0, 0); const n = document.createElement('canvas'); n.width = n.height = 128; const nq = n.getContext('2d'), im = nq.createImageData(128, 128); for (let i = 0; i < im.data.length; i += 4) {
-                                const v = R() * 255;
-                                im.data[i] = im.data[i + 1] = im.data[i + 2] = v;
-                                im.data[i + 3] = 255;
-                            } nq.putImageData(im, 0, 0); q.globalAlpha = a * .22; q.globalCompositeOperation = 'overlay'; q.fillStyle = q.createPattern(n, 'repeat'); q.fillRect(0, 0, W, H); });
+                            next((q, s) => { q.drawImage(s, 0, 0); const n = vfxNoise(Math.floor(lt * 24) % 8); q.globalAlpha = a * .22; q.globalCompositeOperation = 'overlay'; q.fillStyle = q.createPattern(n, 'repeat'); q.fillRect(0, 0, W, H); });
                             break;
                         case 'chroma':
                         case 'rgb':
@@ -19070,8 +19177,14 @@ catch (e) {
                     ch.push(...v.chain); });
                 if (!ch.length)
                     return im;
-                const w = im.naturalWidth || im.width || W, h = im.naturalHeight || im.height || H;
-                const out = vfxRun(im, ch, lt, w, h);
+                let w = im.naturalWidth || im.width || W, h = im.naturalHeight || im.height || H;
+                const full = (typeof EDREC !== 'undefined' && EDREC) || (typeof ED !== 'undefined' && (ED.rec || ED.exporting));
+                if (!full && w > 1280) {
+                    const k = 1280 / w;
+                    w = 1280;
+                    h = Math.round(h * k);
+                }
+                const out = vfxRun(im, ch, lt, w, h, c.id);
                 c._img = out;
                 return out;
             }
@@ -19084,7 +19197,7 @@ catch (e) {
         console.warn('hfx', e);
     }
 })();
-window.COMP_TPL_PRO = "<!DOCTYPE html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n<title>WDSCS — Composition PRO « Cinéma TV Premium » (HyperFrames)</title>\n<!--\n=====================================================================================================\n MODÈLE PRO COMPLET — WDSCS Studio 3.0 · standard HyperFrames (hyperframes.heygen.com)\n Importer : Montage → « ⬆ Importer .html »  (ou « Éditer le code » d'une composition)\n Durée 24 s · 1920×1080 · déterministe (tout est calculé à partir du TEMPS : rendu identique à chaque export)\n=====================================================================================================\n STRUCTURE\n   • Racine : data-composition-id / data-width / data-height / data-duration\n   • Scènes : data-start (secondes, ou « id + 1.5 » = relatif à la fin d'un autre élément) + data-duration\n   • Variables éditables (Montage → panneau « Champs ») : data-composition-variables + data-var-text / data-var-src\n   • Logo église : {{media:logo}}   •   Autres médias : {{media:NOM_DU_FICHIER}}\n   • Timeline : window.__timelines[\"pro\"] = { seek(t){…}, pause(){} }  (même contrat que GSAP : tl.seek(t))\n   • Composition imbriquée : data-composition-src + <template id=\"lt-template\"> (ici : le lower third)\n   • Rampe de vitesse : data-automation='{\"rate\":[[0,1],[2,0.4],[4,1]]}'  (t relatif au clip, interpolation linéaire)\n   • Effets plein cadre : data-vfx-chain=\"letterbox:0.6, grain:0.4, vignette:0.7, bloom:0.3, scanlines, chroma, glitch,\n       pixelate, blur, mono, sepia, contrast, saturate, shake, flash\"   (nom[:intensité 0-1], actifs pendant la fenêtre de l'élément)\n   • Étalonnage image/vidéo : data-color-grading='{\"preset\":\"cinematic\",\"adjust\":{\"contrast\":0.15,\"warmth\":0.2}}'\n   • Voix off navigateur : data-say=\"texte lu\" (Montage → bouton 🗣)\n MÉDIAS (à décommenter — voir plus bas) :\n   <audio src=\"{{media:musique}}\" data-start=\"0\" data-duration=\"24\" data-volume=\"0.7\" data-fade-in=\"1.5\" data-fade-out=\"2\">\n   <video src=\"{{media:fond}}\" muted data-has-audio=\"false\" data-start=\"0\" data-duration=\"8\" data-media-start=\"2\" data-playback-rate=\"1\">\n=====================================================================================================\n-->\n<style>\n  :root{--bg:#050914;--blue:#0878FF;--cyan:#00C8FF;--gold:#F5B82E;--ink:#EAF1FF}\n  *{box-sizing:border-box;margin:0;padding:0}\n  html,body{width:1920px;height:1080px;background:var(--bg);overflow:hidden;font-family:\"Segoe UI\",Arial,Helvetica,sans-serif;color:var(--ink)}\n  #pro{position:relative;width:1920px;height:1080px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#0c1a3c 0%,#050914 70%)}\n  .scene{position:absolute;top:0;right:0;bottom:0;left:0;visibility:hidden}\n  .abs{position:absolute}\n  /* arrière-plan : faisceaux + particules (positions calculées) */\n  #beams{position:absolute;top:-20%;right:-20%;bottom:-20%;left:-20%;background:conic-gradient(from 200deg at 50% 110%,transparent 0 30%,#0878ff33 36%,transparent 42% 58%,#00c8ff2e 64%,transparent 70%);mix-blend-mode:screen;filter:blur(12px)}\n  .dust{position:absolute;width:6px;height:6px;border-radius:50%;background:#bfe4ff;box-shadow:0 0 14px #5cc8ff}\n  /* intro */\n  #logoBox{left:760px;top:300px;width:400px;height:400px;display:grid;place-items:center}\n  #logoBox img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 40px #0878ffaa)}\n  #brand{left:0;right:0;top:730px;text-align:center;font-size:44px;letter-spacing:18px;font-weight:300;color:#bcd6ff;text-transform:uppercase}\n  #sweep{left:-600px;top:0;width:360px;height:1080px;background:linear-gradient(100deg,transparent,#ffffff55,transparent);transform:skewX(-18deg);mix-blend-mode:screen}\n  /* titre */\n  #title{left:120px;right:120px;top:300px;text-align:center;font-size:150px;font-weight:900;line-height:1;text-transform:uppercase;letter-spacing:2px;text-shadow:0 10px 60px #0878ff88}\n  #title .ch{display:inline-block;will-change:transform}\n  #subtitle{left:0;right:0;top:520px;text-align:center;font-size:52px;font-weight:300;color:#cfe3ff;letter-spacing:8px;text-transform:uppercase}\n  #rule{left:760px;top:480px;width:400px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--blue),var(--cyan),var(--gold))}\n  .kw{position:absolute;font-weight:800;font-size:46px;color:#7fb6ff;opacity:0;text-transform:uppercase;letter-spacing:6px}\n  /* émission : lower third + bandeau */\n  #live{left:90px;top:70px;display:flex;align-items:center;gap:14px;background:#d4143a;padding:10px 22px;border-radius:8px;font-weight:800;letter-spacing:4px;font-size:30px}\n  #live i{width:16px;height:16px;border-radius:50%;background:#fff}\n  #clock{right:90px;top:70px;font-size:34px;font-weight:700;background:#0008;padding:10px 22px;border-radius:8px;letter-spacing:3px}\n  #ltHost{left:0;top:0;width:1920px;height:1080px}\n  .lt{position:absolute;left:90px;bottom:200px;display:flex;align-items:stretch;height:130px;min-width:760px}\n  .lt .bar{width:14px;background:linear-gradient(var(--gold),#ff8a00)}\n  .lt .box{background:linear-gradient(90deg,#0a1b4dee,#12307ccc);padding:14px 40px 14px 28px;display:flex;flex-direction:column;justify-content:center;border-radius:0 12px 12px 0}\n  .lt .l1{font-size:52px;font-weight:800;text-transform:uppercase;letter-spacing:2px}\n  .lt .l2{font-size:30px;color:#bcd6ff;letter-spacing:3px;text-transform:uppercase}\n  #ticker{left:0;right:0;bottom:60px;height:70px;background:#050914ee;border-top:3px solid var(--gold);overflow:hidden}\n  #ticker .tag{position:absolute;left:0;top:0;bottom:0;width:260px;background:var(--gold);color:#050914;font-weight:900;font-size:32px;display:grid;place-items:center;letter-spacing:4px;z-index:2}\n  #ticker .txt{position:absolute;top:0;white-space:nowrap;line-height:70px;font-size:34px;font-weight:600;left:0}\n  /* chiffres */\n  .kpi{position:absolute;top:360px;width:520px;text-align:center}\n  .kpi b{display:block;font-size:140px;font-weight:900;background:linear-gradient(180deg,#fff,#7fb6ff);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}\n  .kpi span{display:block;margin-top:14px;font-size:38px;letter-spacing:6px;text-transform:uppercase;color:#9fc4ff}\n  #ring{left:0;top:0}\n  .bars .b{position:absolute;bottom:130px;width:64px;border-radius:10px 10px 0 0;background:linear-gradient(180deg,var(--cyan),var(--blue))}\n  /* annonce événement */\n  #evDate{left:120px;top:260px;font-size:260px;font-weight:900;line-height:.9;color:var(--gold);text-shadow:0 0 60px #f5b82e66}\n  #evMonth{left:130px;top:520px;font-size:80px;letter-spacing:20px;font-weight:300;text-transform:uppercase}\n  #evTitle{left:760px;top:290px;width:1040px;font-size:96px;font-weight:900;line-height:1.02;text-transform:uppercase}\n  #evPlace{left:760px;top:620px;font-size:46px;color:#bcd6ff;letter-spacing:4px}\n  #evTime{left:760px;top:700px;font-size:46px;color:var(--gold);font-weight:700;letter-spacing:4px}\n  #cd{left:760px;top:790px;font-size:60px;font-weight:800;letter-spacing:8px;color:#fff}\n  /* final */\n  #cta{left:0;right:0;top:640px;text-align:center;font-size:64px;font-weight:800;letter-spacing:10px;text-transform:uppercase}\n  #url{left:0;right:0;top:740px;text-align:center;font-size:40px;color:#9fc4ff;letter-spacing:6px}\n  #flashLayer{position:absolute;top:0;right:0;bottom:0;left:0;background:#fff;opacity:0;pointer-events:none}\n  #bars{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none}\n  #bars i{position:absolute;left:0;right:0;height:0;background:#000}\n</style>\n</head>\n<body>\n<div id=\"pro\" data-composition-id=\"pro\" data-width=\"1920\" data-height=\"1080\" data-duration=\"24\"\n     data-composition-variables='[{\"id\":\"title\",\"type\":\"string\",\"label\":\"Titre\",\"default\":\"Venez et voyez\"},{\"id\":\"subtitle\",\"type\":\"string\",\"label\":\"Sous-titre\",\"default\":\"Culte de louange · Dimanche\"},{\"id\":\"church\",\"type\":\"string\",\"label\":\"Église\",\"default\":\"Wise Design Church\"},{\"id\":\"speaker\",\"type\":\"string\",\"label\":\"Orateur\",\"default\":\"Prophète Josias\"},{\"id\":\"role\",\"type\":\"string\",\"label\":\"Fonction\",\"default\":\"Message du jour\"},{\"id\":\"ticker\",\"type\":\"string\",\"label\":\"Bandeau\",\"default\":\"Bienvenue · Diffusion en direct · Soutenez-nous par vos prières · Partagez le lien avec vos proches\"},{\"id\":\"day\",\"type\":\"string\",\"label\":\"Jour\",\"default\":\"14\"},{\"id\":\"month\",\"type\":\"string\",\"label\":\"Mois\",\"default\":\"Décembre\"},{\"id\":\"evtitle\",\"type\":\"string\",\"label\":\"Événement\",\"default\":\"Grande nuit de louange\"},{\"id\":\"place\",\"type\":\"string\",\"label\":\"Lieu\",\"default\":\"Salle principale — Malabo\"},{\"id\":\"time\",\"type\":\"string\",\"label\":\"Heure\",\"default\":\"18 h 30\"},{\"id\":\"cta\",\"type\":\"string\",\"label\":\"Appel\",\"default\":\"Rejoignez-nous\"},{\"id\":\"url\",\"type\":\"string\",\"label\":\"Adresse\",\"default\":\"wisedesign.example/live\"}]'>\n\n  <!-- ░░ FOND PERMANENT : faisceaux, poussière lumineuse, grain + vignette cinéma (effets plein cadre) ░░ -->\n  <div class=\"abs\" id=\"bg\" data-start=\"0\" data-duration=\"24\" data-vfx-chain=\"vignette:0.7, grain:0.35\">\n    <div id=\"beams\"></div><div id=\"dust\"></div>\n  </div>\n\n  <!-- ░░ SCÈNE 1 · INTRO CINÉMA (0 → 4 s) — barres cinéma + logo + balayage lumineux ░░ -->\n  <section class=\"scene\" id=\"s1\" data-start=\"0\" data-duration=\"4\" data-vfx-chain=\"letterbox:0.6, bloom:0.35\"\n           data-say=\"{{church}}. Prochainement.\">\n    <div class=\"abs\" id=\"logoBox\"><img id=\"logo\" src=\"{{media:logo}}\" alt=\"\"></div>\n    <div class=\"abs\" id=\"brand\" data-var-text=\"church\">Wise Design Church</div>\n    <div class=\"abs\" id=\"sweep\"></div>\n  </section>\n\n  <!-- ░░ SCÈNE 2 · TITRE (4 → 9 s) — lettres en cascade, mots-clés flottants ░░ -->\n  <section class=\"scene\" id=\"s2\" data-start=\"s1 + 0\" data-duration=\"5\">\n    <div class=\"abs\" id=\"title\" data-var-text=\"title\">Venez et voyez</div>\n    <div class=\"abs\" id=\"rule\"></div>\n    <div class=\"abs\" id=\"subtitle\" data-var-text=\"subtitle\">Culte de louange · Dimanche</div>\n    <div id=\"kws\"></div>\n  </section>\n\n  <!-- ░░ SCÈNE 3 · ÉMISSION (9 → 15 s) — direct, horloge, lower third imbriqué, bandeau défilant ░░ -->\n  <section class=\"scene\" id=\"s3\" data-start=\"s2 + 0\" data-duration=\"6\" data-vfx-chain=\"scanlines:0.15\">\n    <div class=\"abs\" id=\"live\"><i id=\"liveDot\"></i>DIRECT</div>\n    <div class=\"abs\" id=\"clock\">20:00:00</div>\n    <!-- composition imbriquée : lower third (voir <template id=\"lt-template\">) ; vitesse de l'entrée ralentie par data-automation -->\n    <div class=\"abs\" id=\"ltHost\" data-composition-id=\"lt\" data-composition-src=\"lt.html\" data-start=\"9.6\" data-duration=\"5\"\n         data-automation='{\"rate\":[[0,1],[1,0.6],[2,1]]}'\n         data-variable-values='{\"l1\":\"Prophète Josias\",\"l2\":\"Message du jour\"}'></div>\n    <div class=\"abs\" id=\"ticker\"><div class=\"tag\">INFO</div><div class=\"txt\" id=\"tk\" data-var-text=\"ticker\">Bienvenue</div></div>\n  </section>\n\n  <!-- ░░ SCÈNE 4 · CHIFFRES (15 → 19 s) — compteurs, anneau de progression, histogramme ░░ -->\n  <section class=\"scene\" id=\"s4\" data-start=\"s3 + 0\" data-duration=\"4\" data-vfx-chain=\"chroma:0.15\">\n    <div class=\"kpi\" style=\"left:130px\"><b id=\"k1\">0</b><span>Fidèles</span></div>\n    <div class=\"kpi\" style=\"left:700px\"><b id=\"k2\">0</b><span>Pays connectés</span></div>\n    <div class=\"kpi\" style=\"left:1270px\"><b id=\"k3\">0</b><span>Vues en direct</span></div>\n    <svg class=\"abs\" id=\"ring\" width=\"1920\" height=\"1080\" viewBox=\"0 0 1920 1080\"><circle cx=\"960\" cy=\"190\" r=\"80\" fill=\"none\" stroke=\"#12307c\" stroke-width=\"14\"/><circle id=\"arc\" cx=\"960\" cy=\"190\" r=\"80\" fill=\"none\" stroke=\"url(#g)\" stroke-width=\"14\" stroke-linecap=\"round\" transform=\"rotate(-90 960 190)\" stroke-dasharray=\"503\" stroke-dashoffset=\"503\"/><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#00C8FF\"/><stop offset=\"1\" stop-color=\"#F5B82E\"/></linearGradient></defs></svg>\n    <div class=\"abs\" id=\"pct\" style=\"left:860px;top:150px;width:200px;text-align:center;font-size:48px;font-weight:800;line-height:80px\">0%</div>\n    <div class=\"bars\" id=\"hist\"></div>\n  </section>\n\n  <!-- ░░ SCÈNE 5 · ANNONCE ÉVÉNEMENT (19 → 22 s) ░░ -->\n  <section class=\"scene\" id=\"s5\" data-start=\"s4 + 0\" data-duration=\"3\">\n    <div class=\"abs\" id=\"evDate\" data-var-text=\"day\">14</div>\n    <div class=\"abs\" id=\"evMonth\" data-var-text=\"month\">Décembre</div>\n    <div class=\"abs\" id=\"evTitle\" data-var-text=\"evtitle\">Grande nuit de louange</div>\n    <div class=\"abs\" id=\"evPlace\" data-var-text=\"place\">Salle principale — Malabo</div>\n    <div class=\"abs\" id=\"evTime\" data-var-text=\"time\">18 h 30</div>\n    <div class=\"abs\" id=\"cd\">J − 15</div>\n  </section>\n\n  <!-- ░░ SCÈNE 6 · FINALE (22 → 24 s) — glitch de transition, appel à l'action ░░ -->\n  <section class=\"scene\" id=\"s6\" data-start=\"s5 + 0\" data-duration=\"2\" data-vfx-chain=\"glitch:0.35\">\n    <div class=\"abs\" id=\"logo2\" style=\"left:810px;top:230px;width:300px;height:300px\"><img src=\"{{media:logo}}\" style=\"width:100%;height:100%;object-fit:contain\" alt=\"\"></div>\n    <div class=\"abs\" id=\"cta\" data-var-text=\"cta\">Rejoignez-nous</div>\n    <div class=\"abs\" id=\"url\" data-var-text=\"url\">wisedesign.example/live</div>\n  </section>\n\n  <div id=\"flashLayer\"></div>\n  <div id=\"bars\"><i id=\"barT\" style=\"top:0\"></i><i id=\"barB\" style=\"bottom:0\"></i></div>\n\n  <!-- ▼▼ MÉDIAS OPTIONNELS : décommentez et remplacez par vos fichiers ▼▼\n  <audio src=\"{{media:musique}}\" data-start=\"0\" data-duration=\"24\" data-volume=\"0.7\" data-fade-in=\"1.5\" data-fade-out=\"2\"\n         data-automation='{\"volume\":[[0,1],[9,0.45],[15,1]]}'></audio>\n  <video class=\"abs\" src=\"{{media:fond}}\" muted data-has-audio=\"false\" data-start=\"0\" data-duration=\"9\" data-media-start=\"0\"\n         data-color-grading='{\"preset\":\"cinematic\",\"adjust\":{\"contrast\":0.15,\"warmth\":0.2}}'\n         style=\"left:0;top:0;width:1920px;height:1080px;object-fit:cover;opacity:.35\"></video>\n  -->\n</div>\n\n<!-- Lower third réutilisable (composition imbriquée) -->\n<template id=\"lt-template\">\n  <div data-composition-id=\"lt\" data-width=\"1920\" data-height=\"1080\">\n    <div class=\"lt\" id=\"ltBox\"><div class=\"bar\"></div><div class=\"box\"><div class=\"l1\" data-var-text=\"l1\">Nom Prénom</div><div class=\"l2\" data-var-text=\"l2\">Fonction</div></div></div>\n    <scr\u0069pt>\n      window.__timelines = window.__timelines || {};\n      (function(){\n        var box = document.getElementById('ltBox');\n        var ease = function(p){ p = Math.max(0,Math.min(1,p)); return 1-Math.pow(1-p,3); };\n        window.__timelines['lt'] = {\n          pause:function(){},\n          seek:function(t){                       // t = temps LOCAL (déjà décalé / ralenti par l'hôte)\n            var inn = ease(t/0.7), out = ease((t-4.0)/0.5);\n            box.style.opacity = Math.max(0, Math.min(1, inn) * (1-out));\n            box.style.transform = 'translateX('+(-700*(1-inn) - 300*out)+'px)';\n            box.style.clipPath = 'inset(0 '+(100*(1-inn))+'% 0 0)';\n          }\n        };\n      })();\n    <\/script>\n  </div>\n</template>\n\n<scr\u0069pt>\n/* ============================== TIMELINE PRINCIPALE (déterministe) ============================== */\n(function(){\n  var $ = function(id){ return document.getElementById(id); };\n  var clamp = function(v,a,b){ return Math.max(a,Math.min(b,v)); };\n  var E = {                                   // courbes d'accélération\n    lin:function(p){return p;},\n    out:function(p){return 1-Math.pow(1-p,3);},\n    expo:function(p){return p>=1?1:1-Math.pow(2,-10*p);},\n    back:function(p){var c=1.70158;return 1+(c+1)*Math.pow(p-1,3)+c*Math.pow(p-1,2);},\n    io:function(p){return p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;}\n  };\n  var P = function(t,t0,d,ease){ return (E[ease||'out'])(clamp((t-t0)/d,0,1)); };\n  var rnd = function(i){ var x=Math.sin(i*127.1+311.7)*43758.5453; return x-Math.floor(x); };\n\n  /* --- éléments décoratifs générés une fois (positions pseudo-aléatoires fixes) --- */\n  var dust = $('dust'), D = [];\n  for (var i=0;i<46;i++){ var e=document.createElement('i'); e.className='dust'; e.style.opacity=0; dust.appendChild(e); D.push({e:e,x:rnd(i)*1920,y:rnd(i+99)*1080,s:.5+rnd(i+7)*1.6,v:20+rnd(i+3)*60,ph:rnd(i+55)*6.28}); }\n  var kws = $('kws'), KW = ['Foi','Louange','Famille','Espérance','Amour','Victoire','Prière','Grâce'], K = [];\n  KW.forEach(function(w,i){ var e=document.createElement('div'); e.className='kw'; e.textContent=w; e.style.left=(80+rnd(i+4)*1500)+'px'; kws.appendChild(e); K.push({e:e,y0:-100-rnd(i)*500,sp:120+rnd(i+9)*140,at:.4+i*.35}); });\n  var hist = $('hist'), H = []; for (var j=0;j<14;j++){ var b=document.createElement('div'); b.className='b'; b.style.left=(130+j*127)+'px'; hist.appendChild(b); H.push({e:b,h:80+rnd(j+21)*260,at:.5+j*.06}); }\n  /* titre : découpé en lettres (cascade) */\n  var tEl = $('title'), tTxt = tEl.textContent, chars = [];\n  function buildTitle(){\n    var txt = tEl.getAttribute('data-var-text') ? tEl.textContent : tTxt;\n    if (tEl.__txt === txt) return; tEl.__txt = txt; tEl.innerHTML = ''; chars = [];\n    for (var k=0;k<txt.length;k++){ var s=document.createElement('span'); s.className='ch'; s.textContent = txt[k]===' ' ? ' ' : txt[k]; tEl.appendChild(s); chars.push(s); }\n  }\n  var scenes = ['s1','s2','s3','s4','s5','s6'].map($);\n\n  function seek(t){\n    /* visibilité des scènes (au cas où le moteur ne les gère pas) */\n    var S = [[0,4],[4,9],[9,15],[15,19],[19,22],[22,24.01]];\n    scenes.forEach(function(s,i){ s.style.visibility = (t>=S[i][0] && t<S[i][1]) ? 'visible' : 'hidden'; });\n\n    /* fond : faisceaux qui respirent + poussière qui dérive */\n    $('beams').style.transform = 'rotate('+(Math.sin(t*.35)*6)+'deg) scale('+(1.05+Math.sin(t*.5)*.04)+')';\n    $('beams').style.opacity = .55 + .25*Math.sin(t*.8);\n    D.forEach(function(d){ d.e.style.transform='translate('+(d.x + Math.sin(t*.4+d.ph)*40)+'px,'+(((d.y - t*d.v) % 1180 + 1180) % 1180 - 50)+'px) scale('+d.s+')'; d.e.style.opacity = .25 + .55*Math.abs(Math.sin(t*1.3+d.ph)); });\n\n    /* barres cinéma : s'ouvrent en 0,8 s au début, se referment sur la sortie */\n    var bar = 135*(1-P(t,.3,1.0,'io')) + 135*P(t,22.6,.9,'io')*0;\n    $('barT').style.height = bar+'px'; $('barB').style.height = bar+'px';\n\n    /* S1 intro */\n    var l = P(t,.2,1.6,'expo');\n    $('logo').style.opacity = l; $('logo').style.transform = 'scale('+(.6+.4*P(t,.2,1.8,'back'))+') rotate('+((1-l)*-12)+'deg)';\n    $('brand').style.opacity = P(t,1.4,.9); $('brand').style.letterSpacing = (60-42*P(t,1.4,1.6,'out'))+'px';\n    $('sweep').style.transform = 'translateX('+(P(t,1.0,1.6,'io')*3100)+'px) skewX(-18deg)'; $('sweep').style.opacity = t<3 ? 1 : 0;\n    $('s1').style.opacity = 1 - P(t,3.5,.5,'lin');\n\n    /* S2 titre */\n    buildTitle(); var t2 = t-4;\n    chars.forEach(function(c,i){ var p = P(t2, .15+i*.045, .6, 'back'); c.style.opacity = p; c.style.transform = 'translateY('+(60*(1-p))+'px) scale('+(.7+.3*p)+') rotateX('+(40*(1-p))+'deg)'; c.style.filter='blur('+(8*(1-p))+'px)'; });\n    $('rule').style.transform = 'scaleX('+P(t2,.9,.8,'expo')+')'; $('subtitle').style.opacity = P(t2,1.3,.8); $('subtitle').style.transform='translateY('+(30*(1-P(t2,1.3,.8)))+'px)';\n    K.forEach(function(k){ var p=clamp((t2-k.at)/4,0,1); k.e.style.opacity = Math.sin(p*Math.PI)*.55; k.e.style.transform='translateY('+(k.y0+ (t2-k.at)*k.sp + 620)+'px)'; });\n    $('s2').style.opacity = 1 - P(t,8.6,.4,'lin');\n\n    /* S3 émission */\n    var t3 = t-9;\n    $('live').style.opacity = P(t3,0,.4); $('liveDot').style.opacity = (Math.floor(t3*2)%2)?.25:1;\n    var secs = 20*3600 + Math.floor(t3*1);   // horloge simulée, avance de 1 s par seconde de clip\n    $('clock').textContent = ('0'+Math.floor(secs/3600)%24).slice(-2)+':'+('0'+Math.floor(secs/60)%60).slice(-2)+':'+('0'+secs%60).slice(-2);\n    $('clock').style.opacity = P(t3,.2,.4);\n    var tk = $('tk'), tw = tk.scrollWidth||2400; tk.style.transform = 'translateX('+(300 + 1920 - (t3*260) % (tw+1920+300))+'px)';\n    $('ticker').style.transform = 'translateY('+(120*(1-P(t3,.2,.6,'out')))+'px)';\n    $('s3').style.opacity = 1 - P(t,14.6,.4,'lin');\n\n    /* S4 chiffres */\n    var t4 = t-15, kp = P(t4,.2,2.4,'out'); $('pct').textContent=Math.round(82*P(t4,.4,2.6,'io'))+'%';\n    $('k1').textContent = Math.round(1200*kp).toLocaleString('fr-FR'); $('k2').textContent = Math.round(18*kp); $('k3').textContent = Math.round(25000*kp).toLocaleString('fr-FR');\n    [['k1',0],['k2',.15],['k3',.3]].forEach(function(a){ var e=$(a[0]).parentNode, p=P(t4,a[1],.7,'back'); e.style.opacity=p; e.style.transform='translateY('+(70*(1-p))+'px)'; });\n    $('arc').setAttribute('stroke-dashoffset', 503*(1-.82*P(t4,.4,2.6,'io')));\n    H.forEach(function(h){ var p=P(t4,h.at,.8,'back'); h.e.style.height=(h.h*p)+'px'; });\n    $('s4').style.opacity = 1 - P(t,18.7,.3,'lin');\n\n    /* S5 annonce */\n    var t5 = t-19;\n    var m = function(id,t0,dx,dy){ var p=P(t5,t0,.7,'out'); var e=$(id); e.style.opacity=p; e.style.transform='translate('+(dx*(1-p))+'px,'+(dy*(1-p))+'px)'; };\n    m('evDate',0,-120,0); m('evMonth',.15,-120,0); m('evTitle',.25,120,0); m('evPlace',.45,80,0); m('evTime',.55,80,0);\n    var dl = Math.max(0, 15 - Math.floor(t5*5)); $('cd').textContent = 'J − '+dl; $('cd').style.opacity = P(t5,.7,.4);\n    $('s5').style.opacity = 1 - P(t,21.7,.3,'lin');\n\n    /* S6 finale */\n    var t6 = t-22;\n    $('logo2').style.opacity = P(t6,0,.5); $('logo2').style.transform = 'scale('+(.8+.2*P(t6,0,.8,'back'))+')';\n    $('cta').style.opacity = P(t6,.3,.5); $('url').style.opacity = P(t6,.6,.5);\n    $('flashLayer').style.opacity = Math.max(0, .8*(1-clamp(Math.abs(t-4)/.12,0,1)), .6*(1-clamp(Math.abs(t-22)/.15,0,1)));\n    /* fondu de sortie vers le noir (dernière demi-seconde) */\n    $('pro').style.opacity = 1 - P(t,23.5,.5,'lin')*0.0;\n  }\n  window.__timelines = window.__timelines || {};\n  window.__timelines['pro'] = { seek:seek, pause:function(){}, duration:function(){return 24;} };\n  seek(0);\n})();\n<\/script>\n</body>\n</html>\n";
+window.COMP_TPL_PRO = "<!DOCTYPE html>\n<html lang=\"fr\">\n<head>\n<meta charset=\"utf-8\">\n<title>WDSCS — Composition PRO « Cinéma TV Premium » (HyperFrames)</title>\n<!--\n=====================================================================================================\n MODÈLE PRO COMPLET — WDSCS Studio 3.0 · standard HyperFrames (hyperframes.heygen.com)\n Importer : Montage → « ⬆ Importer .html »  (ou « Éditer le code » d'une composition)\n Durée 24 s · 1920×1080 · déterministe (tout est calculé à partir du TEMPS : rendu identique à chaque export)\n=====================================================================================================\n STRUCTURE\n   • Racine : data-composition-id / data-width / data-height / data-duration\n   • Scènes : data-start (secondes, ou « id + 1.5 » = relatif à la fin d'un autre élément) + data-duration\n   • Variables éditables (Montage → panneau « Champs ») : data-composition-variables + data-var-text / data-var-src\n   • Logo église : {{media:logo}}   •   Autres médias : {{media:NOM_DU_FICHIER}}\n   • Timeline : window.__timelines[\"pro\"] = { seek(t){…}, pause(){} }  (même contrat que GSAP : tl.seek(t))\n   • Composition imbriquée : data-composition-src + <template id=\"lt-template\"> (ici : le lower third)\n   • Rampe de vitesse : data-automation='{\"rate\":[[0,1],[2,0.4],[4,1]]}'  (t relatif au clip, interpolation linéaire)\n   • Effets plein cadre : data-vfx-chain=\"letterbox:0.6, grain:0.4, vignette:0.7, bloom:0.3, scanlines, chroma, glitch,\n       pixelate, blur, mono, sepia, contrast, saturate, shake, flash\"   (nom[:intensité 0-1], actifs pendant la fenêtre de l'élément)\n   • Étalonnage image/vidéo : data-color-grading='{\"preset\":\"cinematic\",\"adjust\":{\"contrast\":0.15,\"warmth\":0.2}}'\n   • Voix off navigateur : data-say=\"texte lu\" (Montage → bouton 🗣)\n MÉDIAS (à décommenter — voir plus bas) :\n   <audio src=\"{{media:musique}}\" data-start=\"0\" data-duration=\"24\" data-volume=\"0.7\" data-fade-in=\"1.5\" data-fade-out=\"2\">\n   <video src=\"{{media:fond}}\" muted data-has-audio=\"false\" data-start=\"0\" data-duration=\"8\" data-media-start=\"2\" data-playback-rate=\"1\">\n=====================================================================================================\n-->\n<style>\n  :root{--bg:#050914;--blue:#0878FF;--cyan:#00C8FF;--gold:#F5B82E;--ink:#EAF1FF}\n  *{box-sizing:border-box;margin:0;padding:0}\n  html,body{width:1920px;height:1080px;background:var(--bg);overflow:hidden;font-family:\"Segoe UI\",Arial,Helvetica,sans-serif;color:var(--ink)}\n  #pro{position:relative;width:1920px;height:1080px;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#0c1a3c 0%,#050914 70%)}\n  .scene{position:absolute;top:0;right:0;bottom:0;left:0;visibility:hidden}\n  .abs{position:absolute}\n  /* arrière-plan : faisceaux + particules (positions calculées) */\n  #beams{position:absolute;top:-20%;right:-20%;bottom:-20%;left:-20%;background:conic-gradient(from 200deg at 50% 110%,transparent 0 30%,#0878ff33 36%,transparent 42% 58%,#00c8ff2e 64%,transparent 70%);mix-blend-mode:screen;filter:blur(12px);will-change:transform,opacity}\n  .dust{position:absolute;width:6px;height:6px;border-radius:50%;background:#bfe4ff;box-shadow:0 0 14px #5cc8ff}\n  /* intro */\n  #logoBox{left:760px;top:300px;width:400px;height:400px;display:grid;place-items:center}\n  #logoBox img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 40px #0878ffaa)}\n  #brand{left:0;right:0;top:730px;text-align:center;font-size:44px;letter-spacing:18px;font-weight:300;color:#bcd6ff;text-transform:uppercase}\n  #sweep{left:-600px;top:0;width:360px;height:1080px;background:linear-gradient(100deg,transparent,#ffffff55,transparent);transform:skewX(-18deg);mix-blend-mode:screen}\n  /* titre */\n  #title{left:120px;right:120px;top:300px;text-align:center;font-size:150px;font-weight:900;line-height:1;text-transform:uppercase;letter-spacing:2px;text-shadow:0 10px 60px #0878ff88}\n  #title .ch{display:inline-block;will-change:transform,opacity,filter}\n  #subtitle{left:0;right:0;top:520px;text-align:center;font-size:52px;font-weight:300;color:#cfe3ff;letter-spacing:8px;text-transform:uppercase}\n  #rule{left:760px;top:480px;width:400px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--blue),var(--cyan),var(--gold))}\n  .kw{position:absolute;font-weight:800;font-size:46px;color:#7fb6ff;opacity:0;text-transform:uppercase;letter-spacing:6px}\n  /* émission : lower third + bandeau */\n  #live{left:90px;top:70px;display:flex;align-items:center;gap:14px;background:#d4143a;padding:10px 22px;border-radius:8px;font-weight:800;letter-spacing:4px;font-size:30px}\n  #live i{width:16px;height:16px;border-radius:50%;background:#fff}\n  #clock{right:90px;top:70px;font-size:34px;font-weight:700;background:#0008;padding:10px 22px;border-radius:8px;letter-spacing:3px}\n  #ltHost{left:0;top:0;width:1920px;height:1080px}\n  .lt{position:absolute;left:90px;bottom:200px;display:flex;align-items:stretch;height:130px;min-width:760px}\n  .lt .bar{width:14px;background:linear-gradient(var(--gold),#ff8a00)}\n  .lt .box{background:linear-gradient(90deg,#0a1b4dee,#12307ccc);padding:14px 40px 14px 28px;display:flex;flex-direction:column;justify-content:center;border-radius:0 12px 12px 0}\n  .lt .l1{font-size:52px;font-weight:800;text-transform:uppercase;letter-spacing:2px}\n  .lt .l2{font-size:30px;color:#bcd6ff;letter-spacing:3px;text-transform:uppercase}\n  #ticker{left:0;right:0;bottom:60px;height:70px;background:#050914ee;border-top:3px solid var(--gold);overflow:hidden}\n  #ticker .tag{position:absolute;left:0;top:0;bottom:0;width:260px;background:var(--gold);color:#050914;font-weight:900;font-size:32px;display:grid;place-items:center;letter-spacing:4px;z-index:2}\n  #ticker .txt{position:absolute;top:0;white-space:nowrap;line-height:70px;font-size:34px;font-weight:600;left:0}\n  /* chiffres */\n  .kpi{position:absolute;top:360px;width:520px;text-align:center}\n  .kpi b{display:block;font-size:140px;font-weight:900;background:linear-gradient(180deg,#fff,#7fb6ff);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1}\n  .kpi span{display:block;margin-top:14px;font-size:38px;letter-spacing:6px;text-transform:uppercase;color:#9fc4ff}\n  #ring{left:0;top:0}\n  .bars .b{position:absolute;bottom:130px;width:64px;border-radius:10px 10px 0 0;background:linear-gradient(180deg,var(--cyan),var(--blue))}\n  /* annonce événement */\n  #evDate{left:120px;top:260px;font-size:260px;font-weight:900;line-height:.9;color:var(--gold);text-shadow:0 0 60px #f5b82e66}\n  #evMonth{left:130px;top:520px;font-size:80px;letter-spacing:20px;font-weight:300;text-transform:uppercase}\n  #evTitle{left:760px;top:290px;width:1040px;font-size:96px;font-weight:900;line-height:1.02;text-transform:uppercase}\n  #evPlace{left:760px;top:620px;font-size:46px;color:#bcd6ff;letter-spacing:4px}\n  #evTime{left:760px;top:700px;font-size:46px;color:var(--gold);font-weight:700;letter-spacing:4px}\n  #cd{left:760px;top:790px;font-size:60px;font-weight:800;letter-spacing:8px;color:#fff}\n  /* final */\n  #cta{left:0;right:0;top:640px;text-align:center;font-size:64px;font-weight:800;letter-spacing:10px;text-transform:uppercase}\n  #url{left:0;right:0;top:740px;text-align:center;font-size:40px;color:#9fc4ff;letter-spacing:6px}\n  #flashLayer{position:absolute;top:0;right:0;bottom:0;left:0;background:#fff;opacity:0;pointer-events:none}\n  #bars{position:absolute;top:0;right:0;bottom:0;left:0;pointer-events:none}\n  #bars i{position:absolute;left:0;right:0;height:0;background:#000}\n</style>\n</head>\n<body>\n<div id=\"pro\" data-composition-id=\"pro\" data-width=\"1920\" data-height=\"1080\" data-duration=\"24\"\n     data-composition-variables='[{\"id\":\"title\",\"type\":\"string\",\"label\":\"Titre\",\"default\":\"Venez et voyez\"},{\"id\":\"subtitle\",\"type\":\"string\",\"label\":\"Sous-titre\",\"default\":\"Culte de louange · Dimanche\"},{\"id\":\"church\",\"type\":\"string\",\"label\":\"Église\",\"default\":\"Wise Design Church\"},{\"id\":\"speaker\",\"type\":\"string\",\"label\":\"Orateur\",\"default\":\"Prophète Josias\"},{\"id\":\"role\",\"type\":\"string\",\"label\":\"Fonction\",\"default\":\"Message du jour\"},{\"id\":\"ticker\",\"type\":\"string\",\"label\":\"Bandeau\",\"default\":\"Bienvenue · Diffusion en direct · Soutenez-nous par vos prières · Partagez le lien avec vos proches\"},{\"id\":\"day\",\"type\":\"string\",\"label\":\"Jour\",\"default\":\"14\"},{\"id\":\"month\",\"type\":\"string\",\"label\":\"Mois\",\"default\":\"Décembre\"},{\"id\":\"evtitle\",\"type\":\"string\",\"label\":\"Événement\",\"default\":\"Grande nuit de louange\"},{\"id\":\"place\",\"type\":\"string\",\"label\":\"Lieu\",\"default\":\"Salle principale — Malabo\"},{\"id\":\"time\",\"type\":\"string\",\"label\":\"Heure\",\"default\":\"18 h 30\"},{\"id\":\"cta\",\"type\":\"string\",\"label\":\"Appel\",\"default\":\"Rejoignez-nous\"},{\"id\":\"url\",\"type\":\"string\",\"label\":\"Adresse\",\"default\":\"wisedesign.example/live\"}]'>\n\n  <!-- ░░ FOND PERMANENT : faisceaux, poussière lumineuse, grain + vignette cinéma (effets plein cadre) ░░ -->\n  <div class=\"abs\" id=\"bg\" data-start=\"0\" data-duration=\"24\" data-vfx-chain=\"vignette:0.7, grain:0.35\">\n    <div id=\"beams\"></div><div id=\"dust\"></div>\n  </div>\n\n  <!-- ░░ SCÈNE 1 · INTRO CINÉMA (0 → 4 s) — barres cinéma + logo + balayage lumineux ░░ -->\n  <section class=\"scene\" id=\"s1\" data-start=\"0\" data-duration=\"4\" data-vfx-chain=\"letterbox:0.6, bloom:0.35\"\n           data-say=\"{{church}}. Prochainement.\">\n    <div class=\"abs\" id=\"logoBox\"><img id=\"logo\" src=\"{{media:logo}}\" alt=\"\"></div>\n    <div class=\"abs\" id=\"brand\" data-var-text=\"church\">Wise Design Church</div>\n    <div class=\"abs\" id=\"sweep\"></div>\n  </section>\n\n  <!-- ░░ SCÈNE 2 · TITRE (4 → 9 s) — lettres en cascade, mots-clés flottants ░░ -->\n  <section class=\"scene\" id=\"s2\" data-start=\"s1 + 0\" data-duration=\"5\">\n    <div class=\"abs\" id=\"title\" data-var-text=\"title\">Venez et voyez</div>\n    <div class=\"abs\" id=\"rule\"></div>\n    <div class=\"abs\" id=\"subtitle\" data-var-text=\"subtitle\">Culte de louange · Dimanche</div>\n    <div id=\"kws\"></div>\n  </section>\n\n  <!-- ░░ SCÈNE 3 · ÉMISSION (9 → 15 s) — direct, horloge, lower third imbriqué, bandeau défilant ░░ -->\n  <section class=\"scene\" id=\"s3\" data-start=\"s2 + 0\" data-duration=\"6\" data-vfx-chain=\"scanlines:0.15\">\n    <div class=\"abs\" id=\"live\"><i id=\"liveDot\"></i>DIRECT</div>\n    <div class=\"abs\" id=\"clock\">20:00:00</div>\n    <!-- composition imbriquée : lower third (voir <template id=\"lt-template\">) ; vitesse de l'entrée ralentie par data-automation -->\n    <div class=\"abs\" id=\"ltHost\" data-composition-id=\"lt\" data-composition-src=\"lt.html\" data-start=\"9.6\" data-duration=\"5\"\n         data-automation='{\"rate\":[[0,1],[1,0.6],[2,1]]}'\n         data-variable-values='{\"l1\":\"Prophète Josias\",\"l2\":\"Message du jour\"}'></div>\n    <div class=\"abs\" id=\"ticker\"><div class=\"tag\">INFO</div><div class=\"txt\" id=\"tk\" data-var-text=\"ticker\">Bienvenue</div></div>\n  </section>\n\n  <!-- ░░ SCÈNE 4 · CHIFFRES (15 → 19 s) — compteurs, anneau de progression, histogramme ░░ -->\n  <section class=\"scene\" id=\"s4\" data-start=\"s3 + 0\" data-duration=\"4\" data-vfx-chain=\"chroma:0.15\">\n    <div class=\"kpi\" style=\"left:130px\"><b id=\"k1\">0</b><span>Fidèles</span></div>\n    <div class=\"kpi\" style=\"left:700px\"><b id=\"k2\">0</b><span>Pays connectés</span></div>\n    <div class=\"kpi\" style=\"left:1270px\"><b id=\"k3\">0</b><span>Vues en direct</span></div>\n    <svg class=\"abs\" id=\"ring\" width=\"1920\" height=\"1080\" viewBox=\"0 0 1920 1080\"><circle cx=\"960\" cy=\"190\" r=\"80\" fill=\"none\" stroke=\"#12307c\" stroke-width=\"14\"/><circle id=\"arc\" cx=\"960\" cy=\"190\" r=\"80\" fill=\"none\" stroke=\"url(#g)\" stroke-width=\"14\" stroke-linecap=\"round\" transform=\"rotate(-90 960 190)\" stroke-dasharray=\"503\" stroke-dashoffset=\"503\"/><defs><linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#00C8FF\"/><stop offset=\"1\" stop-color=\"#F5B82E\"/></linearGradient></defs></svg>\n    <div class=\"abs\" id=\"pct\" style=\"left:860px;top:150px;width:200px;text-align:center;font-size:48px;font-weight:800;line-height:80px\">0%</div>\n    <div class=\"bars\" id=\"hist\"></div>\n  </section>\n\n  <!-- ░░ SCÈNE 5 · ANNONCE ÉVÉNEMENT (19 → 22 s) ░░ -->\n  <section class=\"scene\" id=\"s5\" data-start=\"s4 + 0\" data-duration=\"3\">\n    <div class=\"abs\" id=\"evDate\" data-var-text=\"day\">14</div>\n    <div class=\"abs\" id=\"evMonth\" data-var-text=\"month\">Décembre</div>\n    <div class=\"abs\" id=\"evTitle\" data-var-text=\"evtitle\">Grande nuit de louange</div>\n    <div class=\"abs\" id=\"evPlace\" data-var-text=\"place\">Salle principale — Malabo</div>\n    <div class=\"abs\" id=\"evTime\" data-var-text=\"time\">18 h 30</div>\n    <div class=\"abs\" id=\"cd\">J − 15</div>\n  </section>\n\n  <!-- ░░ SCÈNE 6 · FINALE (22 → 24 s) — glitch de transition, appel à l'action ░░ -->\n  <section class=\"scene\" id=\"s6\" data-start=\"s5 + 0\" data-duration=\"2\" data-vfx-chain=\"glitch:0.35\">\n    <div class=\"abs\" id=\"logo2\" style=\"left:810px;top:230px;width:300px;height:300px\"><img src=\"{{media:logo}}\" style=\"width:100%;height:100%;object-fit:contain\" alt=\"\"></div>\n    <div class=\"abs\" id=\"cta\" data-var-text=\"cta\">Rejoignez-nous</div>\n    <div class=\"abs\" id=\"url\" data-var-text=\"url\">wisedesign.example/live</div>\n  </section>\n\n  <div id=\"flashLayer\"></div>\n  <div id=\"bars\"><i id=\"barT\" style=\"top:0\"></i><i id=\"barB\" style=\"bottom:0\"></i></div>\n\n  <!-- ▼▼ MÉDIAS OPTIONNELS : décommentez et remplacez par vos fichiers ▼▼\n  <audio src=\"{{media:musique}}\" data-start=\"0\" data-duration=\"24\" data-volume=\"0.7\" data-fade-in=\"1.5\" data-fade-out=\"2\"\n         data-automation='{\"volume\":[[0,1],[9,0.45],[15,1]]}'></audio>\n  <video class=\"abs\" src=\"{{media:fond}}\" muted data-has-audio=\"false\" data-start=\"0\" data-duration=\"9\" data-media-start=\"0\"\n         data-color-grading='{\"preset\":\"cinematic\",\"adjust\":{\"contrast\":0.15,\"warmth\":0.2}}'\n         style=\"left:0;top:0;width:1920px;height:1080px;object-fit:cover;opacity:.35\"></video>\n  -->\n</div>\n\n<!-- Lower third réutilisable (composition imbriquée) -->\n<template id=\"lt-template\">\n  <div data-composition-id=\"lt\" data-width=\"1920\" data-height=\"1080\">\n    <div class=\"lt\" id=\"ltBox\"><div class=\"bar\"></div><div class=\"box\"><div class=\"l1\" data-var-text=\"l1\">Nom Prénom</div><div class=\"l2\" data-var-text=\"l2\">Fonction</div></div></div>\n    <scr\u0069pt>\n      window.__timelines = window.__timelines || {};\n      (function(){\n        var box = document.getElementById('ltBox');\n        var ease = function(p){ p = Math.max(0,Math.min(1,p)); return 1-Math.pow(1-p,3); };\n        window.__timelines['lt'] = {\n          pause:function(){},\n          seek:function(t){                       // t = temps LOCAL (déjà décalé / ralenti par l'hôte)\n            var inn = ease(t/0.7), out = ease((t-4.0)/0.5);\n            box.style.opacity = Math.max(0, Math.min(1, inn) * (1-out));\n            box.style.transform = 'translateX('+(-700*(1-inn) - 300*out)+'px)';\n            box.style.clipPath = 'inset(0 '+(100*(1-inn))+'% 0 0)';\n          }\n        };\n      })();\n    </scr\u0069pt>\n  </div>\n</template>\n\n<scr\u0069pt>\n/* ============================== TIMELINE PRINCIPALE (déterministe) ============================== */\n(function(){\n  var $ = function(id){ return document.getElementById(id); };\n  var clamp = function(v,a,b){ return Math.max(a,Math.min(b,v)); };\n  var E = {                                   // courbes d'accélération\n    lin:function(p){return p;},\n    out:function(p){return 1-Math.pow(1-p,3);},\n    expo:function(p){return p>=1?1:1-Math.pow(2,-10*p);},\n    back:function(p){var c=1.70158;return 1+(c+1)*Math.pow(p-1,3)+c*Math.pow(p-1,2);},\n    io:function(p){return p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;}\n  };\n  var P = function(t,t0,d,ease){ return (E[ease||'out'])(clamp((t-t0)/d,0,1)); };\n  var rnd = function(i){ var x=Math.sin(i*127.1+311.7)*43758.5453; return x-Math.floor(x); };\n\n  /* --- éléments décoratifs générés une fois (positions pseudo-aléatoires fixes) --- */\n  var dust = $('dust'), D = [];\n  for (var i=0;i<46;i++){ var e=document.createElement('i'); e.className='dust'; e.style.opacity=0; dust.appendChild(e); D.push({e:e,x:rnd(i)*1920,y:rnd(i+99)*1080,s:.5+rnd(i+7)*1.6,v:20+rnd(i+3)*60,ph:rnd(i+55)*6.28}); }\n  var kws = $('kws'), KW = ['Foi','Louange','Famille','Espérance','Amour','Victoire','Prière','Grâce'], K = [];\n  KW.forEach(function(w,i){ var e=document.createElement('div'); e.className='kw'; e.textContent=w; e.style.left=(80+rnd(i+4)*1500)+'px'; kws.appendChild(e); K.push({e:e,y0:-100-rnd(i)*500,sp:120+rnd(i+9)*140,at:.4+i*.35}); });\n  var hist = $('hist'), H = []; for (var j=0;j<14;j++){ var b=document.createElement('div'); b.className='b'; b.style.left=(130+j*127)+'px'; hist.appendChild(b); H.push({e:b,h:80+rnd(j+21)*260,at:.5+j*.06}); }\n  /* titre : découpé en lettres (cascade) */\n  var tEl = $('title'), tTxt = tEl.textContent, chars = [];\n  function buildTitle(){\n    var txt = tEl.getAttribute('data-var-text') ? tEl.textContent : tTxt;\n    if (tEl.__txt === txt) return; tEl.__txt = txt; tEl.innerHTML = ''; chars = [];\n    for (var k=0;k<txt.length;k++){ var s=document.createElement('span'); s.className='ch'; s.textContent = txt[k]===' ' ? ' ' : txt[k]; tEl.appendChild(s); chars.push(s); }\n  }\n  var scenes = ['s1','s2','s3','s4','s5','s6'].map($);\n\n  function seek(t){\n    /* visibilité des scènes (au cas où le moteur ne les gère pas) */\n    var S = [[0,4],[4,9],[9,15],[15,19],[19,22],[22,24.01]];\n    scenes.forEach(function(s,i){ s.style.visibility = (t>=S[i][0] && t<S[i][1]) ? 'visible' : 'hidden'; });\n\n    /* fond : faisceaux qui respirent + poussière qui dérive */\n    $('beams').style.transform = 'rotate('+(Math.sin(t*.35)*6)+'deg) scale('+(1.05+Math.sin(t*.5)*.04)+')';\n    $('beams').style.opacity = .55 + .25*Math.sin(t*.8);\n    D.forEach(function(d){ d.e.style.transform='translate('+(d.x + Math.sin(t*.4+d.ph)*40)+'px,'+(((d.y - t*d.v) % 1180 + 1180) % 1180 - 50)+'px) scale('+d.s+')'; d.e.style.opacity = .25 + .55*Math.abs(Math.sin(t*1.3+d.ph)); });\n\n    /* barres cinéma : s'ouvrent en 0,8 s au début, se referment sur la sortie */\n    var bar = 135*(1-P(t,.3,1.0,'io')) + 135*P(t,22.6,.9,'io')*0;\n    $('barT').style.height = bar+'px'; $('barB').style.height = bar+'px';\n\n    /* S1 intro */\n    var l = P(t,.2,1.6,'expo');\n    $('logo').style.opacity = l; $('logo').style.transform = 'scale('+(.6+.4*P(t,.2,1.8,'back'))+') rotate('+((1-l)*-12)+'deg)';\n    $('brand').style.opacity = P(t,1.4,.9); $('brand').style.letterSpacing = (60-42*P(t,1.4,1.6,'out'))+'px';\n    $('sweep').style.transform = 'translateX('+(P(t,1.0,1.6,'io')*3100)+'px) skewX(-18deg)'; $('sweep').style.opacity = t<3 ? 1 : 0;\n    $('s1').style.opacity = 1 - P(t,3.5,.5,'lin');\n\n    /* S2 titre */\n    buildTitle(); var t2 = t-4;\n    chars.forEach(function(c,i){ var p = P(t2, .15+i*.045, .6, 'back'); c.style.opacity = p; c.style.transform = 'translateY('+(60*(1-p))+'px) scale('+(.7+.3*p)+') rotateX('+(40*(1-p))+'deg)'; c.style.filter='blur('+(10*(1-p))+'px)'; });\n    $('rule').style.transform = 'scaleX('+P(t2,.9,.8,'expo')+')'; $('subtitle').style.opacity = P(t2,1.3,.8); $('subtitle').style.transform='translateY('+(30*(1-P(t2,1.3,.8)))+'px)';\n    K.forEach(function(k){ var p=clamp((t2-k.at)/4,0,1); k.e.style.opacity = Math.sin(p*Math.PI)*.55; k.e.style.transform='translateY('+(k.y0+ (t2-k.at)*k.sp + 620)+'px)'; });\n    $('s2').style.opacity = 1 - P(t,8.6,.4,'lin');\n\n    /* S3 émission */\n    var t3 = t-9;\n    $('live').style.opacity = P(t3,0,.4); $('liveDot').style.opacity = (Math.floor(t3*2)%2)?.25:1;\n    var secs = 20*3600 + Math.floor(t3*1);   // horloge simulée, avance de 1 s par seconde de clip\n    $('clock').textContent = ('0'+Math.floor(secs/3600)%24).slice(-2)+':'+('0'+Math.floor(secs/60)%60).slice(-2)+':'+('0'+secs%60).slice(-2);\n    $('clock').style.opacity = P(t3,.2,.4);\n    var tk = $('tk'), tw = tk.scrollWidth||2400; tk.style.transform = 'translateX('+(300 + 1920 - (t3*260) % (tw+1920+300))+'px)';\n    $('ticker').style.transform = 'translateY('+(120*(1-P(t3,.2,.6,'out')))+'px)';\n    $('s3').style.opacity = 1 - P(t,14.6,.4,'lin');\n\n    /* S4 chiffres */\n    var t4 = t-15, kp = P(t4,.2,2.4,'out'); $('pct').textContent=Math.round(82*P(t4,.4,2.6,'io'))+'%';\n    $('k1').textContent = Math.round(1200*kp).toLocaleString('fr-FR'); $('k2').textContent = Math.round(18*kp); $('k3').textContent = Math.round(25000*kp).toLocaleString('fr-FR');\n    [['k1',0],['k2',.15],['k3',.3]].forEach(function(a){ var e=$(a[0]).parentNode, p=P(t4,a[1],.7,'back'); e.style.opacity=p; e.style.transform='translateY('+(70*(1-p))+'px)'; });\n    $('arc').setAttribute('stroke-dashoffset', 503*(1-.82*P(t4,.4,2.6,'io')));\n    H.forEach(function(h){ var p=P(t4,h.at,.8,'back'); h.e.style.height=(h.h*p)+'px'; });\n    $('s4').style.opacity = 1 - P(t,18.7,.3,'lin');\n\n    /* S5 annonce */\n    var t5 = t-19;\n    var m = function(id,t0,dx,dy){ var p=P(t5,t0,.7,'out'); var e=$(id); e.style.opacity=p; e.style.transform='translate('+(dx*(1-p))+'px,'+(dy*(1-p))+'px)'; };\n    m('evDate',0,-120,0); m('evMonth',.15,-120,0); m('evTitle',.25,120,0); m('evPlace',.45,80,0); m('evTime',.55,80,0);\n    var dl = Math.max(0, 15 - Math.floor(t5*5)); $('cd').textContent = 'J − '+dl; $('cd').style.opacity = P(t5,.7,.4);\n    $('s5').style.opacity = 1 - P(t,21.7,.3,'lin');\n\n    /* S6 finale */\n    var t6 = t-22;\n    $('logo2').style.opacity = P(t6,0,.5); $('logo2').style.transform = 'scale('+(.8+.2*P(t6,0,.8,'back'))+')';\n    $('cta').style.opacity = P(t6,.3,.5); $('url').style.opacity = P(t6,.6,.5);\n    $('flashLayer').style.opacity = Math.max(0, .8*(1-clamp(Math.abs(t-4)/.12,0,1)), .6*(1-clamp(Math.abs(t-22)/.15,0,1)));\n    /* fondu de sortie vers le noir (dernière demi-seconde) */\n    $('pro').style.opacity = 1 - P(t,23.5,.5,'lin')*0.0;\n  }\n  window.__timelines = window.__timelines || {};\n  window.__timelines['pro'] = { seek:seek, pause:function(){}, duration:function(){return 24;} };\n  seek(0);\n})();\n</scr\u0069pt>\n</body>\n</html>\n";
 window.edProDownload = function () { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([COMP_TPL_PRO], { type: 'text/html' })); a.download = 'wdscs-composition-pro-cinema-tv.html'; document.body.appendChild(a); a.click(); setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 500); };
 window.edProInsert = async function () { try {
     await edImportHtml([new File([COMP_TPL_PRO], 'Cinéma TV premium.html', { type: 'text/html' })]);
@@ -19145,6 +19258,90 @@ catch (e) {
     }
     catch (e) {
         console.warn('flds', e);
+    }
+})();
+/* === Démo / Pub : capture automatique + compte rendu d'enregistrement === */
+(function () {
+    try {
+        const T = (a, b, c) => tr3(a, b, c);
+        window.recDone = function (p, blob, ext) {
+            window.__noPicker = false;
+            const mb = (blob.size / 1048576).toFixed(1), where = TAURI ? T('dossier Vidéos\\WDSCS', 'carpeta Vídeos\\WDSCS', 'Videos\\WDSCS folder') : T('dossier Téléchargements de votre navigateur', 'carpeta Descargas del navegador', 'your browser’s Downloads folder');
+            let b = document.getElementById('recDoneB');
+            if (!b) {
+                b = document.createElement('div');
+                b.id = 'recDoneB';
+                b.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:100001;background:#0b1426;border:1px solid #22c55e;color:#fff;border-radius:12px;padding:12px 16px;font:600 13px system-ui,sans-serif;box-shadow:0 8px 30px #000a;max-width:min(92vw,560px);display:flex;gap:12px;align-items:center';
+                document.body.appendChild(b);
+            }
+            b.innerHTML = '<span style="font-size:22px">🎬</span><span style="flex:1;min-width:0"><b style="color:#22c55e">' + esc(T('Vidéo enregistrée', 'Vídeo grabado', 'Video saved')) + '</b> · ' + mb + ' Mo<br><span style="color:#AAB6CC;font-weight:500;word-break:break-all">' + esc(p || '') + ' — ' + esc(where) + '</span></span><button style="background:#0878FF;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer" id="recDoneM">' + esc(T('Envoyer au Montage', 'Enviar a Montaje', 'Send to Editor')) + '</button><button style="background:transparent;border:0;color:#AAB6CC;font-size:18px;cursor:pointer" id="recDoneX">✕</button>';
+            b.style.display = 'flex';
+            document.getElementById('recDoneX').onclick = () => b.style.display = 'none';
+            document.getElementById('recDoneM').onclick = () => { b.style.display = 'none'; try {
+                (typeof capToEditor === 'function') ? capToEditor() : wsMode('montage');
+            }
+            catch (e) {
+                toast(String(e.message || e));
+            } };
+            clearTimeout(b._t);
+            b._t = setTimeout(() => { b.style.display = 'none'; }, 30000);
+        };
+        const od = window.demoRun;
+        if (typeof od !== 'function')
+            return;
+        window.demoRun = async function (steps) {
+            let mine = false;
+            const auto = LS.get('wcDemoAutoRec', true) !== false;
+            if (auto && !PRO()) {
+                toast('ℹ ' + T('Enregistrement vidéo = fonction Pro : la démo se lance sans capture.', 'Grabación de vídeo = función Pro: la demo se ejecuta sin captura.', 'Video recording is a Pro feature: demo runs without capture.'));
+            }
+            else if (auto && !CAPR && !(typeof LIVE !== 'undefined' && LIVE)) {
+                try {
+                    CAPF.src = 'app';
+                    CAPF.aud = !!CAPF.aud;
+                    toast('⏺ ' + T('Enregistrement automatique : choisissez cette fenêtre/onglet si le système le demande', 'Grabación automática: elija esta ventana/pestaña si el sistema lo pide', 'Auto recording: pick this window/tab if the system asks'));
+                    window.__noPicker = true;
+                    await capVideo();
+                    mine = !!CAPR;
+                    if (!mine)
+                        window.__noPicker = false;
+                    if (!mine)
+                        toast('⚠ ' + T('Capture non démarrée : la démo se lance sans enregistrement', 'Captura no iniciada: la demo se ejecuta sin grabar', 'Capture not started: demo runs without recording'));
+                }
+                catch (e) {
+                    console.warn('autorec', e);
+                }
+                if (mine)
+                    await new Promise(r => setTimeout(r, 900));
+            }
+            try {
+                return await od.apply(this, arguments);
+            }
+            finally {
+                if (mine && CAPR) {
+                    try {
+                        CAPR.stop();
+                    }
+                    catch (_a) { }
+                }
+            }
+        };
+        const o2 = window.demoOpen;
+        window.demoOpen = function () { o2.apply(this, arguments); try {
+            const d = document.getElementById('dmD');
+            if (!d || d.querySelector('#dmAuto'))
+                return;
+            const l = document.createElement('label');
+            l.id = 'dmAuto';
+            l.style.cssText = 'display:flex;gap:8px;align-items:center;margin-top:10px;font-size:13px;color:#cfe;cursor:pointer';
+            l.innerHTML = '<input type="checkbox" ' + (LS.get('wcDemoAutoRec', true) !== false ? 'checked' : '') + '> ⏺ ' + esc(T('Enregistrer automatiquement la démo / pub (vidéo sauvegardée à la fin)', 'Grabar automáticamente la demo / anuncio (vídeo guardado al final)', 'Auto-record the demo / ad (video saved at the end)'));
+            l.querySelector('input').onchange = e => LS.set('wcDemoAutoRec', e.target.checked);
+            d.appendChild(l);
+        }
+        catch (e) { } };
+    }
+    catch (e) {
+        console.warn('demoRec', e);
     }
 })();
 </script>
