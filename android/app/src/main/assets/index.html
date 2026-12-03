@@ -4572,7 +4572,7 @@ function edUI(full) {
     const T = (a, b, c) => esc(tr3(a, b, c)), [W, H] = edDims();
     if (full || !$('edCv')) {
         const sel = (k, opts) => `<select onchange="edSet('${k}',this.value)">${opts.map(x => `<option value="${x[0]}" ${String(ED[k]) === x[0] ? 'selected' : ''}>${x[1]}</option>`).join('')}</select>`;
-        o.innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:8px 12px;background:#0d1326;border-bottom:1px solid #243"><b style="font-size:15px">✂ ${T('Montage vidéo', 'Montaje de video', 'Video editor')}</b><input id="edPn" value="${esc(ED.pname || '')}" placeholder="${T('Nom du projet (= nom du fichier MP4)', 'Nombre del proyecto (= archivo MP4)', 'Project name (= MP4 file name)')}" oninput="ED.pname=this.value" style="width:min(24vw,280px);background:#111B2D;border:1px solid #223a68;color:#fff;border-radius:8px;padding:6px 10px;font-weight:700"><button id="edCapV" class="sm" onclick="edCapV()" title="${T('Capture vidéo de l’app (Esc pour arrêter)', 'Captura de video de la app', 'Record the app (video)')}">🎥 ${T('Capture', 'Captura', 'Capture')}</button><button class="sm" onclick="edCapP()" title="${T('Capture d’image', 'Captura de imagen', 'Screenshot')}">📸</button>${sel('ratio', [['16:9', '16:9'], ['9:16', '9:16'], ['1:1', '1:1'], ['4:5', '4:5'], ['4:3', '4:3'], ['21:9', '21:9']])}${sel('q', [['720', 'HD 720p'], ['1080', 'FHD 1080p'], ['1440', '2K 1440p'], ['2160', '4K 2160p']])}${sel('fps', [['24', '24 fps'], ['30', '30 fps'], ['60', '60 fps']])}<span style="color:#8b95b8">${W}×${H}</span><input type="color" value="${ED.bg}" onchange="edSet('bg',this.value)" title="Fond"><span style="width:1px;height:22px;background:#243;margin:0 6px"></span><span id="edHd"><button class="sm" onclick="edProjNew()">📄 ${T('Nouveau', 'Nuevo', 'New')}</button><button class="sm" onclick="edProjSave()">💾 ${T('Enregistrer', 'Guardar', 'Save')}</button><button class="sm" style="font-weight:700" onclick="edTransUI()">✨ ${T('Transitions', 'Transiciones', 'Transitions')}</button><span id="edMore"><button class="sm" onclick="this.parentNode.classList.toggle('open')" title="Plus">⋯</button><div class="edMenu"><button class="sm" onclick="edCoverUI()">🖼 ${T('Vignette', 'Miniatura', 'Cover')}</button><label class="sm btn" style="cursor:pointer">📂 ${T('Ouvrir', 'Abrir', 'Open')}<input type="file" accept=".json,application/json" hidden onchange="edProjOpen(this.files);this.value=''"></label><button class="sm" onclick="edKeysUI()" title="Raccourcis">⌨</button><button class="sm" onclick="edTplLib()">🧩 ${T('Modèles', 'Modelos', 'Templates')}</button><button class="sm${ED.say ? ' on' : ''}" id="edSayB" onclick="edSayTog()" title="${T('Lire les textes data-say avec la voix du navigateur', 'Leer los textos data-say con la voz del navegador', 'Read data-say texts with the browser voice')}">🗣 ${T('Voix', 'Voz', 'Voice')}</button><button class="sm" id="edVgB" onclick="edVoiceGen()" title="${T('Génère une vraie voix off (panel IA) pour chaque data-say, incluse dans l’export MP4', 'Genera una voz en off real (panel IA) para cada data-say, incluida en el MP4', 'Generates a real voice-over (AI panel) for each data-say, included in the MP4')}">🎙 ${T('Voix IA', 'Voz IA', 'AI voice')}</button></div></span><button class="sm" onclick="edExportRT()" title="${T('Joue le montage en temps réel et l’enregistre directement en MP4 (ou WebM)', 'Reproduce el montaje en tiempo real y lo graba directamente en MP4 (o WebM)', 'Plays the project in real time and records it straight to MP4 (or WebM)')}">⏺ ${T('Enregistrer en direct', 'Grabar en directo', 'Record live')}</button></span><div style="flex:1"></div><button class="pri" id="edExp" onclick="edExport()">⬇ ${T('Exporter', 'Exportar', 'Export')}</button><button onclick="edClose()">✕</button></div>
+        o.innerHTML = `<div style="display:flex;gap:8px;align-items:center;padding:8px 12px;background:#0d1326;border-bottom:1px solid #243"><b style="font-size:15px">✂ ${T('Montage vidéo', 'Montaje de video', 'Video editor')}</b><input id="edPn" value="${esc(ED.pname || '')}" placeholder="${T('Nom du projet (= nom du fichier MP4)', 'Nombre del proyecto (= archivo MP4)', 'Project name (= MP4 file name)')}" oninput="ED.pname=this.value" style="width:min(24vw,280px);background:#111B2D;border:1px solid #223a68;color:#fff;border-radius:8px;padding:6px 10px;font-weight:700"><button id="edCapV" class="sm" onclick="edCapV()" title="${T('Capture vidéo de l’app (Esc pour arrêter)', 'Captura de video de la app', 'Record the app (video)')}">🎥 ${T('Capture', 'Captura', 'Capture')}</button><button class="sm" onclick="edCapP()" title="${T('Capture d’image', 'Captura de imagen', 'Screenshot')}">📸</button><select id="edCapM" onchange="LS.set('wcCapM',this.value)" title="${T('Ce que la capture enregistre', 'Qué graba la captura', 'What the capture records')}" style="background:#111B2D;color:#fff;border:1px solid #223a68;border-radius:8px;padding:5px 6px;font-size:12px"><option value="app" ${LS.get('wcCapM', 'app') === 'app' ? 'selected' : ''}>${T('Écran/fenêtre', 'Pantalla/ventana', 'Screen/window')}</option><option value="fs" ${LS.get('wcCapM', 'app') === 'fs' ? 'selected' : ''}>${T('Rendu plein écran', 'Render a pantalla completa', 'Fullscreen render')}</option><option value="zone" ${LS.get('wcCapM', 'app') === 'zone' ? 'selected' : ''}>${T('Zone de rendu seule', 'Solo zona de render', 'Render area only')}</option></select><button class="sm" onclick="edFs()" title="${T('Rendu en plein écran (Esc pour quitter, Espace = lecture)', 'Render a pantalla completa', 'Fullscreen render (Esc to exit, Space = play)')}">⛶</button>${sel('ratio', [['16:9', '16:9'], ['9:16', '9:16'], ['1:1', '1:1'], ['4:5', '4:5'], ['4:3', '4:3'], ['21:9', '21:9']])}${sel('q', [['720', 'HD 720p'], ['1080', 'FHD 1080p'], ['1440', '2K 1440p'], ['2160', '4K 2160p']])}${sel('fps', [['24', '24 fps'], ['30', '30 fps'], ['60', '60 fps']])}<span style="color:#8b95b8">${W}×${H}</span><input type="color" value="${ED.bg}" onchange="edSet('bg',this.value)" title="Fond"><span style="width:1px;height:22px;background:#243;margin:0 6px"></span><span id="edHd"><button class="sm" onclick="edProjNew()">📄 ${T('Nouveau', 'Nuevo', 'New')}</button><button class="sm" onclick="edProjSave()">💾 ${T('Enregistrer', 'Guardar', 'Save')}</button><button class="sm" style="font-weight:700" onclick="edTransUI()">✨ ${T('Transitions', 'Transiciones', 'Transitions')}</button><span id="edMore"><button class="sm" onclick="this.parentNode.classList.toggle('open')" title="Plus">⋯</button><div class="edMenu"><button class="sm" onclick="edCoverUI()">🖼 ${T('Vignette', 'Miniatura', 'Cover')}</button><label class="sm btn" style="cursor:pointer">📂 ${T('Ouvrir', 'Abrir', 'Open')}<input type="file" accept=".json,application/json" hidden onchange="edProjOpen(this.files);this.value=''"></label><button class="sm" onclick="edKeysUI()" title="Raccourcis">⌨</button><button class="sm" onclick="edTplLib()">🧩 ${T('Modèles', 'Modelos', 'Templates')}</button><button class="sm${ED.say ? ' on' : ''}" id="edSayB" onclick="edSayTog()" title="${T('Lire les textes data-say avec la voix du navigateur', 'Leer los textos data-say con la voz del navegador', 'Read data-say texts with the browser voice')}">🗣 ${T('Voix', 'Voz', 'Voice')}</button><button class="sm" id="edVgB" onclick="edVoiceGen()" title="${T('Génère une vraie voix off (panel IA) pour chaque data-say, incluse dans l’export MP4', 'Genera una voz en off real (panel IA) para cada data-say, incluida en el MP4', 'Generates a real voice-over (AI panel) for each data-say, included in the MP4')}">🎙 ${T('Voix IA', 'Voz IA', 'AI voice')}</button></div></span><button class="sm" onclick="edExportRT()" title="${T('Joue le montage en temps réel et l’enregistre directement en MP4 (ou WebM)', 'Reproduce el montaje en tiempo real y lo graba directamente en MP4 (o WebM)', 'Plays the project in real time and records it straight to MP4 (or WebM)')}">⏺ ${T('Enregistrer en direct', 'Grabar en directo', 'Record live')}</button></span><div style="flex:1"></div><button class="pri" id="edExp" onclick="edExport()">⬇ ${T('Exporter', 'Exportar', 'Export')}</button><button onclick="edClose()">✕</button></div>
     <div style="flex:1;display:flex;min-height:0"><div id="edSide" style="width:min(27vw,380px);flex:none;overflow:auto;padding:8px;border-right:1px solid #243;column-width:220px;column-gap:10px;font-size:12px"><b>${T('Médias', 'Medios', 'Media')}</b><button class="sm pri" style="display:block;width:100%;margin:6px 0;padding:10px" onclick="$('mFile').click()">⬆ ${T('Importer des médias', 'Importar medios', 'Import media')}</button><div id="edBin"></div><b style="display:block;margin-top:10px">${T('Textes animés', 'Textos animados', 'Animated text')}</b><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${ED_TPL.map(t => `<button class="sm" onclick="edAddText('${t[0]}')">${t[1]}</button>`).join('')}</div>${edCapPanel()}<b style="display:block;margin-top:10px">${T('Compositions HTML', 'Composiciones HTML', 'HTML compositions')}</b><div style="display:flex;gap:4px;margin-top:4px"><button class="sm" onclick="edTplDownload()">⬇ ${T('Modèle HTML', 'Modelo HTML', 'HTML template')}</button><button class="sm" style="background:#F5B82E;color:#050914;font-weight:800" title="${T('Composition cinéma TV premium complète (HyperFrames) : intro, titre, direct + lower third imbriqué, chiffres, annonce, finale', 'Composición completa cine/TV premium (HyperFrames)', 'Complete premium cinema/TV composition (HyperFrames)')}" onclick="edProInsert()">🎬 ${T('Modèle PRO', 'Modelo PRO', 'PRO template')}</button><button class="sm" title="${T('Télécharger le modèle PRO', 'Descargar el modelo PRO', 'Download the PRO template')}" onclick="edProDownload()">⬇ PRO</button><label class="sm btn cmpb" style="cursor:pointer">⬆ .html<input type="file" accept=".html,.htm,.json" hidden onchange="edImportHtml(this.files);this.value=''"></label></div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px">${Object.entries(COMP_T).map(([k, v]) => `<button class="sm cmpb" onclick="edAddComp('${k}')">${v.n}</button>`).join('')}</div></div>
     <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#03050b;min-width:0;min-height:0;padding:8px"><canvas id="edCv" width="${W}" height="${H}" style="max-width:100%;height:calc(100% - 44px);width:auto;aspect-ratio:${W}/${H};background:#000;box-shadow:0 0 0 1px #243"></canvas><div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center"><button onclick="edSeek(0)" title="${T('Début', 'Inicio', 'Start')}">⏮</button><button class="pri" id="edPlayB" onclick="edPlay()">▶</button><button onclick="edSeek(edTotal())" title="${T('Fin', 'Final', 'End')}">⏭</button><small id="edAS" style="color:#6b7699"></small><span id="edTm">0:00.0</span><span style="display:flex;gap:3px;align-items:center"><button class="sm" title="Zoom −" onclick="edZoom(-1)">🔍−</button><input type="range" id="edZ" min="8" max="400" value="${ED.pps}" oninput="edZoomSet(+this.value)" style="width:90px"><button class="sm" title="Zoom +" onclick="edZoom(1)">🔍+</button><button class="sm" title="${T('Ajuster', 'Ajustar', 'Fit')}" onclick="edZoomFit()">⇔</button></span></div></div>
     <div id="edIn" style="width:min(30vw,420px);flex:none;overflow:auto;padding:8px;border-left:1px solid #243;column-width:220px;column-gap:12px;font-size:12px"></div></div>
@@ -14740,8 +14740,8 @@ setInterval(() => { try {
 }
 catch (_a) { } }, 700);
 /* ---- Voix navigateur : lit les data-say des scènes pendant la lecture ---- */
-if (ED.say == null)
-    ED.say = LS.get('wcEdSay', true);
+ED.say = true;
+LS.set('wcEdSay', true);
 const SAYC = {};
 function edSayItems(c) { const k = c.id + '|' + (c.html || '').length; if (SAYC[c.id] && SAYC[c.id].k === k)
     return SAYC[c.id].v; let v = []; try {
@@ -14787,7 +14787,7 @@ function edSay(t, play) {
         speechSynthesis.speak(u);
     });
 }
-function edSayTog() { ED.say = !ED.say; LS.set('wcEdSay', ED.say); if (!ED.say) {
+function edSayTog() { ED.say = !ED.say; if (!ED.say) {
     try {
         speechSynthesis.cancel();
     }
@@ -14842,15 +14842,6 @@ async function edVoiceGen() {
             ok++;
         }
         toast('🎙 ' + ok + ' ' + tr3('voix ajoutées sur la piste audio', 'voces añadidas a la pista de audio', 'voice clips added to the audio track'));
-        ED.say = false;
-        LS.set('wcEdSay', false);
-        try {
-            speechSynthesis.cancel();
-        }
-        catch (_a) { }
-        const b = $('edSayB');
-        if (b)
-            b.classList.remove('on');
     }
     catch (e) {
         toast('🎙 ' + e.message);
@@ -19565,6 +19556,7 @@ catch (_a) { } }, 600);
         catch (_a) { } return v; }
         // Montage
         const oEd = window.edSay;
+        window.__edSayOrig = oEd;
         window.edSay = function (t, play) {
             if (!cloud())
                 return oEd.apply(this, arguments);
@@ -19622,6 +19614,317 @@ catch (_a) { } }, 600);
     }
     catch (e) {
         console.warn('say', e);
+    }
+})();
+/* === Montage : plein écran du rendu, capture (écran / plein écran / zone), voix data-say robuste, éditeur de paroles, export avec voix === */
+(function () {
+    try {
+        const T = (a, b, c) => tr3(a, b, c);
+        const st = document.createElement('style');
+        st.textContent = '#edCv:fullscreen{width:100vw!important;height:100vh!important;max-width:none!important;border:0!important;border-radius:0!important;object-fit:contain;background:#000;cursor:none}.edSayBox{background:#0d1326;border:1px solid #243;border-radius:10px;padding:8px;margin-top:8px;display:flex;flex-direction:column;gap:6px;break-inside:avoid}.edSayBox textarea{width:100%;background:#111B2D;color:#fff;border:1px solid #223a68;border-radius:6px;padding:6px;font:13px system-ui;resize:vertical;min-height:54px}.edSayBox .r{display:flex;gap:6px;align-items:center;font-size:11px;color:#8b95b8}.edSayBox button{background:#1a2644;color:#fff;border:1px solid #2a3a66;border-radius:6px;padding:3px 8px;cursor:pointer;font-size:12px}';
+        document.head.appendChild(st);
+        // plein écran
+        window.edFs = function () {
+            try {
+                const c = document.getElementById('edCv');
+                if (!c)
+                    return;
+                if (document.fullscreenElement) {
+                    document.exitFullscreen();
+                    return;
+                }
+                c.requestFullscreen().then(() => { if (!c._fsK) {
+                    c._fsK = 1;
+                    c.addEventListener('click', () => { try {
+                        edPlay();
+                    }
+                    catch (_a) { } });
+                } }).catch(e => toast('⛶ ' + (e.message || e)));
+            }
+            catch (e) {
+                toast(String(e.message || e));
+            }
+        };
+        addEventListener('keydown', e => { if (document.fullscreenElement && document.fullscreenElement.id === 'edCv' && e.code === 'Space') {
+            e.preventDefault();
+            try {
+                edPlay();
+            }
+            catch (_a) { }
+        } }, true);
+        // capture : mode
+        const oV = window.edCapV;
+        let ZR = null;
+        window.edCapV = async function () {
+            const m = LS.get('wcCapM', 'app');
+            if (m === 'zone') {
+                if (!PRO())
+                    return toast('🔒 ' + T('Capture = fonction Pro', 'Captura = función Pro', 'Capture is a Pro feature'));
+                if (ZR) {
+                    try {
+                        ZR.stop();
+                    }
+                    catch (_a) { }
+                    return;
+                }
+                try {
+                    edAudioNode(document.createElement('audio'));
+                    const out = EDC.captureStream(ED.fps || 30);
+                    EDDEST.stream.getAudioTracks().forEach(a => out.addTrack(a));
+                    const mt = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a.40.2', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(x => MediaRecorder.isTypeSupported(x)), ext = /mp4/.test(mt || '') ? 'mp4' : 'webm', ch = [];
+                    const mr = new MediaRecorder(out, Object.assign({ videoBitsPerSecond: 12e6 }, mt ? { mimeType: mt } : {}));
+                    ZR = mr;
+                    mr.ondataavailable = e => { if (e.data.size)
+                        ch.push(e.data); };
+                    mr.onstop = () => { ZR = null; const b = new Blob(ch, { type: mt || 'video/webm' }); capSave(b, ext, edFile() + '-capture').then(p => { try {
+                        recDone(p, b, ext);
+                    }
+                    catch (_a) { } }); const bt = document.getElementById('edCapV'); if (bt)
+                        bt.textContent = '🎥 ' + T('Capture', 'Captura', 'Capture'); };
+                    mr.start(500);
+                    toast('⏺ ' + T('Capture de la zone de rendu : lancez la lecture ; recliquez pour arrêter', 'Captura de la zona de render: reproduzca; pulse de nuevo para parar', 'Recording the render area: play; click again to stop'));
+                }
+                catch (e) {
+                    toast('✕ ' + (e.message || e));
+                }
+                return;
+            }
+            if (m === 'fs' && !CAPR) {
+                await window.edFs();
+                await new Promise(r => setTimeout(r, 500));
+            }
+            return oV.apply(this, arguments);
+        };
+        setInterval(() => { try {
+            const b = document.getElementById('edCapV');
+            if (b && ZR) {
+                b.classList.add('rec');
+                b.textContent = '⏹ ' + T('Arrêter', 'Parar', 'Stop');
+            }
+        }
+        catch (_a) { } }, 300);
+        // voix
+        const cloudMode = () => !!(window.__TAURI_INTERNALS__ || LS.get('wcVoiceBad', 0) || !window.speechSynthesis);
+        const voicedBy = c => ED.clips.some(a => a.type === 'audio' && /^🎙/.test(a.name || '') && a.start >= c.start - .01 && a.start <= edEnd(c) + .01);
+        let FAILN = 0;
+        window.ttsSay = async function (text, dur, off) {
+            window.__ttsGen = (window.__ttsGen || 0) + 1;
+            const my = window.__ttsGen;
+            const url = await ttsGet(text);
+            if (!url) {
+                if (FAILN++ < 2)
+                    toast('🔇 ' + T('Voix cloud indisponible (licence Pro / panel). Sous-titres seulement.', 'Voz en la nube no disponible (licencia Pro / panel).', 'Cloud voice unavailable (Pro license / panel).'));
+                return;
+            }
+            if (my !== window.__ttsGen)
+                return;
+            try {
+                try {
+                    if (window.__ttsAU)
+                        window.__ttsAU.pause();
+                }
+                catch (_a) { }
+                const a = new Audio(url);
+                window.__ttsAU = a;
+                a.volume = 1;
+                await new Promise(r => { a.onloadedmetadata = r; a.onerror = r; setTimeout(r, 2500); });
+                if (my !== window.__ttsGen)
+                    return;
+                let rate = 1;
+                if (dur > 0 && a.duration && isFinite(a.duration) && a.duration > dur)
+                    rate = Math.min(1.3, a.duration / Math.max(1, dur - .2));
+                a.playbackRate = rate;
+                if (off > 0.15 && a.duration && off < a.duration / rate - .3)
+                    a.currentTime = off * rate;
+                if (EDREC || ZR) {
+                    try {
+                        const g = edAudioNode(a);
+                        if (g)
+                            g.gain.value = 1;
+                    }
+                    catch (_b) { }
+                }
+                await a.play();
+            }
+            catch (e) {
+                console.warn('ttsSay', e);
+            }
+        };
+        window.ttsStop = function () { window.__ttsGen = (window.__ttsGen || 0) + 1; try {
+            if (window.__ttsAU) {
+                window.__ttsAU.pause();
+                window.__ttsAU = null;
+            }
+        }
+        catch (_a) { } try {
+            speechSynthesis.cancel();
+        }
+        catch (_b) { } };
+        function browserSpeak(x, off) { if (!window.speechSynthesis)
+            return; if (off > 1.5)
+            return; const u = new SpeechSynthesisUtterance(x.tx); u.lang = { fr: 'fr-FR', es: 'es-ES', en: 'en-US' }[LANG] || 'fr-FR'; try {
+            const v = edVoice();
+            if (v)
+                u.voice = v;
+        }
+        catch (_a) { } if (x.dur > 0) {
+            const est = x.tx.length / 14;
+            u.rate = Math.max(.85, Math.min(1.35, est / Math.max(1, x.dur - .6)));
+        } try {
+            speechSynthesis.speak(u);
+        }
+        catch (_b) { } }
+        window.edSay = function (t, play) {
+            if (!play || !ED.say) {
+                if (ED._cs) {
+                    ttsStop();
+                    ED._cs = null;
+                }
+                return;
+            }
+            const its = [];
+            ED.clips.forEach(c => { if (c.type === 'html' && c.html && c.html.indexOf('data-say') >= 0 && t >= c.start && t < edEnd(c) && !voicedBy(c))
+                edSayItems(c).forEach((x, i) => its.push(Object.assign({ key: c.id + ':' + i }, x))); });
+            if (!its.length && !ED._cs)
+                return;
+            const cl = cloudMode();
+            if (!ED._cs || t < ED._cs.last - .2 || t > ED._cs.last + 1.2) {
+                ttsStop();
+                ED._cs = { done: new Set(), last: t, pre: 0 };
+                its.forEach(x => { const end = x.at + (x.dur > 0 ? x.dur : Math.max(2, x.tx.length / 14)); if (end < t - .2)
+                    ED._cs.done.add(x.key);
+                else if (x.at <= t) {
+                    ED._cs.done.add(x.key);
+                    const off = t - x.at;
+                    if (cl)
+                        ttsSay(x.tx, x.dur, off);
+                    else
+                        browserSpeak(x, off);
+                } });
+            }
+            ED._cs.last = t;
+            if (cl && !ED._cs.pre) {
+                ED._cs.pre = 1;
+                its.forEach(x => ttsGet(x.tx));
+            }
+            its.forEach(x => { if (ED._cs.done.has(x.key) || t < x.at)
+                return; ED._cs.done.add(x.key); if (cl)
+                ttsSay(x.tx, x.dur, 0);
+            else
+                browserSpeak(x, 0); });
+        };
+        window.edSayTog = function () { ED.say = !ED.say; if (!ED.say) {
+            ttsStop();
+            ED._cs = null;
+        } const b = document.getElementById('edSayB'); if (b)
+            b.classList.toggle('on', ED.say); toast('🗣 ' + T(ED.say ? 'Lecture des data-say activée' : 'Lecture des data-say désactivée', ED.say ? 'Lectura de data-say activada' : 'Lectura desactivada', ED.say ? 'data-say reading on' : 'data-say reading off')); };
+        // éditeur de paroles
+        const eh = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        window.edSayEdit = function (id, i, v) { const c = ED.clips.find(x => x.id === id); if (!c)
+            return; let n = -1; c.html = c.html.replace(/(data-say\s*=\s*)("[^"]*"|'[^']*')/g, (m, a) => { n++; return n === i ? a + '"' + eh(String(v).trim()) + '"' : m; }); delete SAYC[c.id]; ED._cs = null; try {
+            edSave();
+        }
+        catch (_a) { } toast('✔ ' + T('Paroles modifiées', 'Texto modificado', 'Lyrics updated') + (voicedBy(c) ? ' — ' + T('cliquez « Régénérer la voix IA »', 'pulse « Regenerar voz IA »', 'click “Regenerate AI voice”') : '')); };
+        window.edSayTry = async function (id, i) { const c = ED.clips.find(x => x.id === id); if (!c)
+            return; const x = edSayItems(c)[i]; if (!x)
+            return; ttsStop(); if (cloudMode() || LIC && LIC.key && !window.speechSynthesis)
+            ttsSay(x.tx, x.dur, 0);
+        else
+            browserSpeak(x, 0); };
+        window.edSayRegen = async function (id) { const c = ED.clips.find(x => x.id === id); if (!c)
+            return; ED.clips = ED.clips.filter(a => !(a.type === 'audio' && /^🎙/.test(a.name || '') && a.start >= c.start - .01 && a.start <= edEnd(c) + .01)); ED.sel = id; try {
+            edTl();
+        }
+        catch (_a) { } await edVoiceGen(); try {
+            edUI();
+        }
+        catch (_b) { } };
+        const oI = window.edInsp;
+        window.edInsp = function () {
+            const r = oI.apply(this, arguments);
+            try {
+                const el = document.getElementById('edIn'), c = ED.clips.find(x => x.id === ED.sel);
+                if (!el || !c || c.type !== 'html' || !c.html || c.html.indexOf('data-say') < 0)
+                    return r;
+                const its = edSayItems(c);
+                if (!its.length)
+                    return r;
+                const d = document.createElement('div');
+                d.className = 'edSayBox';
+                const f = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+                d.innerHTML = '<b style="font-size:13px">🗣 ' + esc(T('Paroles (data-say)', 'Texto hablado (data-say)', 'Spoken text (data-say)')) + '</b>' + its.map((x, i) => `<div><div class="r"><span>${f(x.at)} · ${esc(T('scène', 'escena', 'scene'))} ${i + 1}</span><span style="flex:1"></span><button onclick="edSayTry('${c.id}',${i})">▶</button></div><textarea onchange="edSayEdit('${c.id}',${i},this.value)">${esc(x.tx)}</textarea></div>`).join('') + `<div class="r"><button onclick="edSayRegen('${c.id}')">🎙 ${esc(T('Régénérer la voix IA (piste audio)', 'Regenerar voz IA (pista de audio)', 'Regenerate AI voice (audio track)'))}</button><button onclick="edSayTog()">🗣 ${esc(T('Lecture auto on/off', 'Lectura auto on/off', 'Auto reading on/off'))}</button></div>`;
+                el.appendChild(d);
+            }
+            catch (e) {
+                console.warn(e);
+            }
+            return r;
+        };
+        const oSt = window.edStop;
+        window.edStop = function () { try {
+            ttsStop();
+            ED._cs = null;
+        }
+        catch (_a) { } return oSt.apply(this, arguments); };
+        // export : voix de synthèse mixée
+        const oMix = window.edMixAudio;
+        window.edMixAudio = async function (total) {
+            const base = await oMix.apply(this, arguments);
+            let vb = null;
+            try {
+                const items = [];
+                ED.clips.forEach(c => { if (c.type === 'html' && c.html && c.html.indexOf('data-say') >= 0 && !voicedBy(c))
+                    edSayItems(c).forEach(x => { if (x.at < total)
+                        items.push(x); }); });
+                if (items.length) {
+                    if (!LIC || !LIC.key) {
+                        toast('🔇 ' + T('Export : voix non incluse (licence Pro requise pour la voix de synthèse)', 'Exportación: voz no incluida (requiere licencia Pro)', 'Export: voice not included (Pro license required)'));
+                    }
+                    else {
+                        const sr = 48000, ctx = new OfflineAudioContext(2, Math.ceil(total * sr), sr);
+                        let n = 0;
+                        for (const x of items) {
+                            try {
+                                const u = await ttsGet(x.tx);
+                                if (!u)
+                                    continue;
+                                const buf = await ctx.decodeAudioData((await (await fetch(u)).arrayBuffer()).slice(0)), src = ctx.createBufferSource(), g = ctx.createGain();
+                                src.buffer = buf;
+                                let rate = 1;
+                                if (x.dur > 0 && buf.duration > x.dur)
+                                    rate = Math.min(1.3, buf.duration / Math.max(1, x.dur - .2));
+                                src.playbackRate.value = rate;
+                                g.gain.value = 1;
+                                src.connect(g);
+                                g.connect(ctx.destination);
+                                src.start(Math.max(0, x.at));
+                                n++;
+                            }
+                            catch (e) {
+                                console.warn('voice mix', e);
+                            }
+                        }
+                        if (n)
+                            vb = await ctx.startRendering();
+                        else
+                            toast('🔇 ' + T('Export : voix de synthèse indisponible (panel)', 'Exportación: voz no disponible (panel)', 'Export: synthesized voice unavailable (panel)'));
+                    }
+                }
+            }
+            catch (e) {
+                console.warn('voiceMix', e);
+            }
+            if (!vb)
+                return base;
+            if (!base)
+                return vb;
+            const sr = base.sampleRate, len = Math.max(base.length, vb.length), ctx = new OfflineAudioContext(2, len, sr);
+            [base, vb].forEach(b => { const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0); });
+            return await ctx.startRendering();
+        };
+    }
+    catch (e) {
+        console.warn('edVoice2', e);
     }
 })();
 </script>
