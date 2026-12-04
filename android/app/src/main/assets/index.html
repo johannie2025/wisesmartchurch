@@ -1322,7 +1322,7 @@ const LS = { get(k, d) { try {
             return;
         const sp = ss.speak.bind(ss);
         ss.speak = function (u) {
-            if (LS.get('wcVoiceBad', 0) || window.__TAURI_INTERNALS__) {
+            if ((LS.get('wcVoiceBad', 0) || window.__TAURI_INTERNALS__) && !window.__allowSpeech) {
                 try {
                     u.onend && u.onend({});
                 }
@@ -1880,7 +1880,7 @@ async function initHost() {
         drawQR(); }, 6000);
     try {
         for (const r of await idb.all()) {
-            HF[r.id] = { id: r.id, name: r.name, kind: r.kind, mime: r.mime, file: r.blob, url: URL.createObjectURL(r.blob), tpl: r.tpl, psdHtml: r.psdHtml };
+            HF[r.id] = { id: r.id, name: r.name, kind: (/\.html?$/i.test(r.name || '') || r.mime === 'text/html') ? 'html' : r.kind, mime: r.mime, file: r.blob, url: URL.createObjectURL(r.blob), tpl: r.tpl, psdHtml: r.psdHtml };
         }
     }
     catch (_b) { }
@@ -3208,10 +3208,10 @@ async function edImportHtml(files) {
             continue;
         }
         const d = new DOMParser().parseFromString(t, 'text/html');
-        const hfRoot = d.querySelector('[data-composition-id]') || d.body, hfLive = /<script[\s>]/i.test(t) && (/data-composition-id|__hf|setHyperframeTime|__timelines|data-start/.test(t));
+        const hfRoot = d.querySelector('[data-composition-id]') || d.body, hfLive = /<script[\s>]/i.test(t) || /<canvas[\s>]/i.test(t);
         if (hfLive) {
             const R = hfRoot.dataset, secs0 = [...d.querySelectorAll('[data-start]')];
-            let du = +R.duration || +d.body.dataset.duration || 0;
+            let du = +R.duration || +d.body.dataset.duration || +((t.match(/TOTAL_DURATION\s*=\s*([\d.]+)/) || [])[1]) || 0;
             if (!du && secs0.length)
                 du = Math.max(...secs0.map(e => (+e.dataset.start || 0) + (+e.dataset.duration || +e.dataset.dur || 0)));
             edOpen();
@@ -5756,7 +5756,7 @@ async function loadDefaultBgs() {
         catch (_a) { }
     }
 }
-const kindOf = f => /\.(glb|gltf|mjs|js)$/i.test(f.name || '') ? 'model' : f.type.startsWith('video') ? 'video' : f.type.startsWith('audio') ? 'audio' : 'image';
+const kindOf = f => /\.(glb|gltf|mjs|js)$/i.test(f.name || '') ? 'model' : (/\.html?$/i.test(f.name || '') || f.type === 'text/html') ? 'html' : f.type.startsWith('video') ? 'video' : f.type.startsWith('audio') ? 'audio' : 'image';
 async function addMedia(files) {
     files = Array.from(files);
     const tplIds = [];
@@ -5800,9 +5800,9 @@ async function addMedia(files) {
         if (!files.length)
             return tplIds;
     }
-    const docs = files.filter(f => DOC_RE.test(f.name));
+    const docs = files.filter(f => DOC_RE.test(f.name) && !/\.html?$/i.test(f.name));
     if (docs.length) {
-        files = files.filter(f => !DOC_RE.test(f.name));
+        files = files.filter(f => !docs.includes(f));
         importDocs(docs);
         if (!files.length)
             return tplIds;
@@ -5846,7 +5846,7 @@ function renderMedia() {
     }
     catch (_b) { }
     const l = Object.values(HF).sort((a, b) => (b.builtin ? 1 : 0) - (a.builtin ? 1 : 0));
-    $('mList').innerHTML = l.map(m => `<div class="item" ondblclick="mediaDbl('${m.id}',event)"><div class="row"><div class="grow">${m.tpl ? '🧩' : m.kind === 'video' ? '🎬' : m.kind === 'audio' ? '🔊' : '🖼'} ${esc(m.name)}${m.pct != null && m.pct < 100 ? `<div class="prog" style="width:${m.pct}%"></div>` : ''}</div>${m.tpl ? `<button class="sm" onclick="tplEdit('${m.id}')">✎</button>` : ''}<button class="sm" onclick="addMediaToPL('${m.id}')">+ Prog.</button><button class="sm" onclick="delMedia('${m.id}')">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:var(--tx3)">Aucun média.</div>';
+    $('mList').innerHTML = l.map(m => `<div class="item" ondblclick="mediaDbl('${m.id}',event)"><div class="row"><div class="grow">${m.tpl ? '🧩' : m.kind === 'video' ? '🎬' : m.kind === 'audio' ? '🔊' : m.kind === 'html' ? '🌐' : '🖼'} ${esc(m.name)}${m.pct != null && m.pct < 100 ? `<div class="prog" style="width:${m.pct}%"></div>` : ''}</div>${m.tpl ? `<button class="sm" onclick="tplEdit('${m.id}')">✎</button>` : ''}<button class="sm" onclick="addMediaToPL('${m.id}')">+ Prog.</button><button class="sm" onclick="delMedia('${m.id}')">✕</button></div></div>`).join('') || '<div style="font-size:12px;color:var(--tx3)">Aucun média.</div>';
     renderWS(true);
 }
 async function logoUpload(files) { if (!files || !files[0])
@@ -6179,6 +6179,8 @@ function runItem(i) {
             toast('Média absent de la bibliothèque');
         else if (m.kind === 'audio')
             assignAudio(m.id);
+        else if (m.kind === 'html')
+            mediaToPgm(m.id);
         else
             assignLayer(m.id, 1);
     }
@@ -13490,7 +13492,7 @@ function renderRemote() {
     else if (RTAB === 's')
         h = (S.songs || []).map((x, i) => `<div class="item"><div class="row"><div class="grow" onclick="rTap('s',${i})">🎵 ${esc(x)}</div><button class="sm" onclick="cmd('pladdsong',${i})">+ Prog.</button></div></div>`).join('') + '<div class="bar" style="margin-top:8px"><button onclick="rSongDlg()">＋ Chant (texte / fichier)</button></div>';
     else if (RTAB === 'm')
-        h = (S.media || []).map(m => `<div class="item ${on(S.layers, m.id, 2) ? 'lv' : on(S.pvLayers, m.id, 2) ? 'on' : ''}"><div onclick="rTap('m',0,'${m.id}')" style="display:flex;align-items:center;gap:10px">${RTH[m.id] ? `<img src="${RTH[m.id]}" style="width:96px;height:54px;object-fit:cover;border-radius:8px;flex:none;background:#000">` : `<span style="width:96px;height:54px;flex:none;border-radius:8px;background:#0b1426;display:grid;place-items:center;font-size:22px">${m.kind === 'video' ? '🎬' : m.kind === 'audio' ? '🔊' : '🖼'}</span>`}<span>${esc(m.name)}</span></div><div class="bar" style="margin-top:6px;flex-wrap:wrap">` + (m.kind === 'audio' ? `<button class="sm" onclick="cmd('maudio','${m.id}')">▶ / ⏸</button>` : (m.kind === 'video' ? `<button class="sm ${m.loop ? 'pri' : ''}" onclick="cmd('mflag','${m.id}','loop')">⟳</button><button class="sm ${m.mute ? '' : 'pri'}" onclick="cmd('mflag','${m.id}','mute')">${m.mute ? '🔇' : '🔊'}</button>` : '') + [1, 2, 3, 4].map(n => `<button class="sm ${on(S.layers, m.id, n) ? 'live' : on(S.pvLayers, m.id, n) ? 'pri' : ''}" onclick="cmd('media','${m.id}',${n})">${n}</button>`).join('')) + `<button class="sm" onclick="cmd('pladdmedia','${m.id}')">+ Prog.</button></div></div>`).join('') + '<div class="bar" style="margin-top:8px"><button onclick="cmd(\'clearlayers\')">Vider couches</button><button onclick="rImport()">＋ Importer</button></div>' + rFrameHtml();
+        h = (S.media || []).map(m => `<div class="item ${on(S.layers, m.id, 2) ? 'lv' : on(S.pvLayers, m.id, 2) ? 'on' : ''}"><div onclick="rTap('m',0,'${m.id}')" style="display:flex;align-items:center;gap:10px">${RTH[m.id] ? `<img src="${RTH[m.id]}" style="width:96px;height:54px;object-fit:cover;border-radius:8px;flex:none;background:#000">` : `<span style="width:96px;height:54px;flex:none;border-radius:8px;background:#0b1426;display:grid;place-items:center;font-size:22px">${m.kind === 'video' ? '🎬' : m.kind === 'audio' ? '🔊' : m.kind === 'html' ? '🌐' : '🖼'}</span>`}<span>${esc(m.name)}</span></div><div class="bar" style="margin-top:6px;flex-wrap:wrap">` + (m.kind === 'audio' ? `<button class="sm" onclick="cmd('maudio','${m.id}')">▶ / ⏸</button>` : (m.kind === 'video' ? `<button class="sm ${m.loop ? 'pri' : ''}" onclick="cmd('mflag','${m.id}','loop')">⟳</button><button class="sm ${m.mute ? '' : 'pri'}" onclick="cmd('mflag','${m.id}','mute')">${m.mute ? '🔇' : '🔊'}</button>` : '') + [1, 2, 3, 4].map(n => `<button class="sm ${on(S.layers, m.id, n) ? 'live' : on(S.pvLayers, m.id, n) ? 'pri' : ''}" onclick="cmd('media','${m.id}',${n})">${n}</button>`).join('')) + `<button class="sm" onclick="cmd('pladdmedia','${m.id}')">+ Prog.</button></div></div>`).join('') + '<div class="bar" style="margin-top:8px"><button onclick="cmd(\'clearlayers\')">Vider couches</button><button onclick="rImport()">＋ Importer</button></div>' + rFrameHtml();
     if (h !== RSIG) {
         RSIG = h;
         $('rList').innerHTML = h;
@@ -16912,7 +16914,7 @@ window.CMD_EXTRA = () => {
     function mediaGrid() {
         const l = (S.media || []).filter(m => FIL === 'all' || (FIL === 'img' && m.kind === 'image') || (FIL === 'vid' && m.kind === 'video') || (FIL === 'aud' && m.kind === 'audio'));
         const on = (L, id) => !!(L && L[2] && L[2].id === id);
-        return `<div class="ch">${[['all', 'Tout'], ['img', 'Images'], ['vid', 'Vidéos'], ['aud', 'Audio']].map(f => `<button class="${FIL === f[0] ? 'on' : ''}" onclick="rmFil('${f[0]}')">${f[1]}</button>`).join('')}</div><div class="grid">${l.map(m => `<div class="tl ${on(S.layers, m.id) ? 'pg' : on(S.pvLayers, m.id) ? 'pv' : ''}" onclick="rTap('m',0,'${m.id}')"><i style="${RTH[m.id] ? `background-image:url(${RTH[m.id]})` : ''}">${RTH[m.id] ? '' : (m.kind === 'video' ? '🎬' : m.kind === 'audio' ? '🔊' : '🖼')}</i>${esc(m.name)}</div>`).join('') || '<div style="color:#7f8db0;font-size:13px">—</div>'}</div><div class="row"><button class="bt" onclick="cmd('clearlayers')">${T('Vider couches', 'Vaciar capas', 'Clear layers')}</button><button class="bt" onclick="rImport()">＋ ${T('Importer', 'Importar', 'Import')}</button></div><div class="lb" style="text-align:center">${T('Appui = Preview · 2e appui = Program', 'Toque = Preview · 2º = Program', 'Tap = Preview · 2nd = Program')}</div>`;
+        return `<div class="ch">${[['all', 'Tout'], ['img', 'Images'], ['vid', 'Vidéos'], ['aud', 'Audio']].map(f => `<button class="${FIL === f[0] ? 'on' : ''}" onclick="rmFil('${f[0]}')">${f[1]}</button>`).join('')}</div><div class="grid">${l.map(m => `<div class="tl ${on(S.layers, m.id) ? 'pg' : on(S.pvLayers, m.id) ? 'pv' : ''}" onclick="rTap('m',0,'${m.id}')"><i style="${RTH[m.id] ? `background-image:url(${RTH[m.id]})` : ''}">${RTH[m.id] ? '' : (m.kind === 'video' ? '🎬' : m.kind === 'audio' ? '🔊' : m.kind === 'html' ? '🌐' : '🖼')}</i>${esc(m.name)}</div>`).join('') || '<div style="color:#7f8db0;font-size:13px">—</div>'}</div><div class="row"><button class="bt" onclick="cmd('clearlayers')">${T('Vider couches', 'Vaciar capas', 'Clear layers')}</button><button class="bt" onclick="rImport()">＋ ${T('Importer', 'Importar', 'Import')}</button></div><div class="lb" style="text-align:center">${T('Appui = Preview · 2e appui = Program', 'Toque = Preview · 2º = Program', 'Tap = Preview · 2nd = Program')}</div>`;
     }
     window.rmCut = function (a) { cmd(a ? 'mixauto' : 'mixcut', ''); if (navigator.vibrate)
         try {
@@ -19502,6 +19504,7 @@ catch (_a) { } }, 600);
                     const r = await Promise.race([licCall('tts', { key: LIC.key, device: DEVID, text, lang: lang() }), new Promise((_, j) => setTimeout(() => j(new Error('timeout')), 15000))]);
                     const j = r && r.j;
                     if (!j || !j.ok) {
+                        window.__ttsErr = (j && j.error) || '?';
                         CACHE.delete(k);
                         return null;
                     }
@@ -19511,6 +19514,7 @@ catch (_a) { } }, 600);
                     return URL.createObjectURL(new Blob([u], { type: j.mime || 'audio/wav' }));
                 }
                 catch (e) {
+                    window.__ttsErr = String(e.message || e);
                     CACHE.delete(k);
                     return null;
                 }
@@ -19710,14 +19714,22 @@ catch (_a) { } }, 600);
         window.ttsSay = async function (text, dur, off) {
             window.__ttsGen = (window.__ttsGen || 0) + 1;
             const my = window.__ttsGen;
-            const url = await ttsGet(text);
-            if (!url) {
-                if (FAILN++ < 2)
-                    toast('🔇 ' + T('Voix cloud indisponible (licence Pro / panel). Sous-titres seulement.', 'Voz en la nube no disponible (licencia Pro / panel).', 'Cloud voice unavailable (Pro license / panel).'));
-                return;
+            let url = null;
+            const down = window.__cloudDown && Date.now() - window.__cloudDown < 60000;
+            if (!down && LIC && LIC.key) {
+                url = await ttsGet(text);
+                if (!url) {
+                    window.__cloudDown = Date.now();
+                    if (FAILN++ < 3)
+                        toast('🔇 ' + tr3('Voix cloud indisponible', 'Voz en la nube no disponible', 'Cloud voice unavailable') + ' (' + (window.__ttsErr || '?').slice(0, 90) + ') → ' + tr3('voix du système', 'voz del sistema', 'system voice'));
+                }
             }
             if (my !== window.__ttsGen)
                 return;
+            if (!url) {
+                browserSpeak({ tx: text, dur: dur }, off || 0);
+                return;
+            }
             try {
                 try {
                     if (window.__ttsAU)
@@ -19748,6 +19760,7 @@ catch (_a) { } }, 600);
             }
             catch (e) {
                 console.warn('ttsSay', e);
+                browserSpeak({ tx: text, dur: dur }, off || 0);
             }
         };
         window.ttsStop = function () { window.__ttsGen = (window.__ttsGen || 0) + 1; try {
@@ -19760,20 +19773,42 @@ catch (_a) { } }, 600);
             speechSynthesis.cancel();
         }
         catch (_b) { } };
-        function browserSpeak(x, off) { if (!window.speechSynthesis)
-            return; if (off > 1.5)
-            return; const u = new SpeechSynthesisUtterance(x.tx); u.lang = { fr: 'fr-FR', es: 'es-ES', en: 'en-US' }[LANG] || 'fr-FR'; try {
-            const v = edVoice();
-            if (v)
-                u.voice = v;
+        function browserSpeak(x, off) {
+            if (!window.speechSynthesis)
+                return;
+            if (off > 1.5)
+                return;
+            try {
+                speechSynthesis.getVoices();
+            }
+            catch (_a) { }
+            const L = { fr: 'fr-FR', es: 'es-ES', en: 'en-US' }[LANG] || 'fr-FR';
+            let rate = 1;
+            if (x.dur > 0) {
+                const est = x.tx.length / 14;
+                rate = Math.max(.85, Math.min(1.35, est / Math.max(1, x.dur - .6)));
+            }
+            const parts = String(x.tx).match(/[^.!?…]+[.!?…]*/g) || [x.tx];
+            window.__allowSpeech = true;
+            try {
+                try {
+                    speechSynthesis.cancel();
+                }
+                catch (_b) { }
+                parts.map(q => q.trim()).filter(Boolean).forEach(q => { const u = new SpeechSynthesisUtterance(q); u.lang = L; try {
+                    const v = edVoice();
+                    if (v)
+                        u.voice = v;
+                }
+                catch (_a) { } u.rate = rate; speechSynthesis.speak(u); });
+            }
+            catch (e) {
+                console.warn('speak', e);
+            }
+            finally {
+                window.__allowSpeech = false;
+            }
         }
-        catch (_a) { } if (x.dur > 0) {
-            const est = x.tx.length / 14;
-            u.rate = Math.max(.85, Math.min(1.35, est / Math.max(1, x.dur - .6)));
-        } try {
-            speechSynthesis.speak(u);
-        }
-        catch (_b) { } }
         window.edSay = function (t, play) {
             if (!play || !ED.say) {
                 if (ED._cs) {
@@ -19796,22 +19831,17 @@ catch (_a) { } }, 600);
                 else if (x.at <= t) {
                     ED._cs.done.add(x.key);
                     const off = t - x.at;
-                    if (cl)
-                        ttsSay(x.tx, x.dur, off);
-                    else
-                        browserSpeak(x, off);
+                    ttsSay(x.tx, x.dur, off);
                 } });
             }
             ED._cs.last = t;
-            if (cl && !ED._cs.pre) {
+            if (!ED._cs.pre) {
                 ED._cs.pre = 1;
-                its.forEach(x => ttsGet(x.tx));
+                if (LIC && LIC.key && !(window.__cloudDown && Date.now() - window.__cloudDown < 60000))
+                    its.forEach(x => ttsGet(x.tx));
             }
             its.forEach(x => { if (ED._cs.done.has(x.key) || t < x.at)
-                return; ED._cs.done.add(x.key); if (cl)
-                ttsSay(x.tx, x.dur, 0);
-            else
-                browserSpeak(x, 0); });
+                return; ED._cs.done.add(x.key); ttsSay(x.tx, x.dur, 0); });
         };
         window.edSayTog = function () { ED.say = !ED.say; if (!ED.say) {
             ttsStop();
@@ -19827,10 +19857,7 @@ catch (_a) { } }, 600);
         catch (_a) { } toast('✔ ' + T('Paroles modifiées', 'Texto modificado', 'Lyrics updated') + (voicedBy(c) ? ' — ' + T('cliquez « Régénérer la voix IA »', 'pulse « Regenerar voz IA »', 'click “Regenerate AI voice”') : '')); };
         window.edSayTry = async function (id, i) { const c = ED.clips.find(x => x.id === id); if (!c)
             return; const x = edSayItems(c)[i]; if (!x)
-            return; ttsStop(); if (cloudMode() || LIC && LIC.key && !window.speechSynthesis)
-            ttsSay(x.tx, x.dur, 0);
-        else
-            browserSpeak(x, 0); };
+            return; ttsStop(); ttsSay(x.tx, x.dur, 0); };
         window.edSayRegen = async function (id) { const c = ED.clips.find(x => x.id === id); if (!c)
             return; ED.clips = ED.clips.filter(a => !(a.type === 'audio' && /^🎙/.test(a.name || '') && a.start >= c.start - .01 && a.start <= edEnd(c) + .01)); ED.sel = id; try {
             edTl();
@@ -19926,6 +19953,58 @@ catch (_a) { } }, 600);
     catch (e) {
         console.warn('edVoice2', e);
     }
+})();
+/* ===== Média HTML (hyperframes / Three.js) : lecture vivante au lieu d'une image ===== */
+(function () {
+    async function hdoc(m) { if (m._doc)
+        return m._doc; let tx = ''; try {
+        tx = await (m.file && m.file.text ? m.file.text() : fetch(m.url).then(r => r.text()));
+    }
+    catch (_a) { } m._doc = tx; return tx; }
+    function dims(tx) { const w = +(tx.match(/data-width=["'](\d+)/) || [])[1] || +(tx.match(/width\s*[:=]\s*(\d{3,4})\s*[,;}]/) || [])[1] || 1920, h = +(tx.match(/data-height=["'](\d+)/) || [])[1] || +(tx.match(/height\s*[:=]\s*(\d{3,4})\s*[,;}]/) || [])[1] || 1080; return [w, h]; }
+    function dur(tx) { const m = tx.match(/TOTAL_DURATION\s*=\s*([\d.]+)/) || tx.match(/data-duration=["']([\d.]+)/); return m ? +m[1] : 10; }
+    async function show(id, live) {
+        const m = HF[id];
+        if (!m)
+            return;
+        const tx = await hdoc(m), [w, h] = dims(tx);
+        const o = { on: true, id: 'M:' + id, n: Date.now(), doc: tx, w, h, dur: 0 };
+        const cur = live ? S.hf : S.pvHf;
+        if (cur && cur.on && cur.id === o.id) {
+            if (live)
+                S.hf = Object.assign({}, cur, { on: false });
+            else
+                S.pvHf = Object.assign({}, cur, { on: false });
+            render();
+            sync();
+            return;
+        }
+        if (live) {
+            clearTimeout(HFT);
+            S.blank = false;
+            S.pvBlank = false;
+            S.hf = o;
+            S.pvHf = o;
+        }
+        else {
+            S.pvBlank = false;
+            S.pvHf = o;
+        }
+        render();
+        sync();
+        toast('🌐 ' + m.name);
+    }
+    const pv = window.mediaToPv, pg = window.mediaToPgm, am = window.edAddMedia;
+    window.mediaToPv = function (id, e) { const m = HF[id]; if (m && m.kind === 'html')
+        return show(id, false); return pv.apply(this, arguments); };
+    window.mediaToPgm = function (id, e) { const m = HF[id]; if (m && m.kind === 'html')
+        return show(id, true); return pg.apply(this, arguments); };
+    window.edAddMedia = async function (mid) { const m = HF[mid]; if (m && m.kind === 'html') {
+        const tx = await hdoc(m), [w, h] = dims(tx);
+        return edAdd({ type: 'html', track: 1, name: m.name.replace(/\.html?$/i, '').slice(0, 40), start: edNextStart(1), dur: dur(tx), html: tx, cw: w, ch: h });
+    } return am.apply(this, arguments); };
+    window.addMediaToPL = function (id) { const m = HF[id]; if (m)
+        plAdd({ t: 'media', label: (m.kind === 'html' ? '🌐 ' : m.kind === 'video' ? '🎬 ' : m.kind === 'audio' ? '🔊 ' : '🖼 ') + m.name, mid: id, kind: m.kind, name: m.name }); };
 })();
 </script>
 </body>
