@@ -1507,7 +1507,8 @@ async function initHost(){
   else{const r=LS.get('wcRelay','');if(r)useRelay(r)}
   drawQR();setInterval(()=>{if(!HOSTIP)drawQR()},6000);
   try{for(const r of await idb.all()){HF[r.id]={id:r.id,name:r.name,kind:(/\.html?$/i.test(r.name||'')||r.mime==='text/html')?'html':r.kind,mime:r.mime,file:r.blob,url:URL.createObjectURL(r.blob),tpl:r.tpl,psdHtml:r.psdHtml}}}catch{}
-  await loadDefaultBgs();renderMedia();bibleLoadInstalled();camsHostInit();wake();outputsLoop();
+  try{outputsLoop()}catch(e){console.warn('outputsLoop',e)}
+  for(const f of [()=>loadDefaultBgs(),renderMedia,bibleLoadInstalled,camsHostInit,wake]){try{await f()}catch(e){console.warn('init',e)}}
   if(!TAURI&&!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))$('recBtn').classList.add('hidden');
   handlers.hello=m=>{
     Object.values(HF).forEach(x=>x._ts=0);
@@ -1555,11 +1556,11 @@ async function drawQR(){
 }
 function newCode(){CODE=gen();LS.set('wcHostCode',CODE);$('code').textContent=fmt(CODE);wsJoin(CODE);drawQR();sync();toast('Nouveau code — les écrans se rattachent seuls')}
 let OUTN=0;
-function renderOutP(){const e=$('outP');if(!e)return;e.classList.remove('hidden');const on=LS.get('wcAutoOut',true);e.className='pill'+(on&&OUTN?' ok':'');e.textContent=on?(OUTN?OUTN+' '+t(OUTN>1?'sorties externes':'sortie externe'):t('Aucun écran externe')):t('Sorties auto : désactivées')}
+function renderOutP(){const e=$('outP');if(!e)return;e.classList.remove('hidden');const on=LS.get('wcAutoOut',true);e.className='pill'+(on&&OUTN?' ok':'');e.title=window.__outErr||'';e.textContent=on?(OUTN?OUTN+' '+t(OUTN>1?'sorties externes':'sortie externe'):t('Aucun écran externe')):t('Sorties auto : désactivées')}
 function toggleOut(){const on=!LS.get('wcAutoOut',true);LS.set('wcAutoOut',on);if(!on&&TAURI)TAURI.invoke('close_outputs').catch(()=>{});OUTN=0;renderOutP();toast(on?'Sorties automatiques activées':'Sorties automatiques désactivées')}
 function outputsLoop(){
   if(!TAURI)return;renderOutP();
-  const run=async()=>{if(LS.get('wcAutoOut',true)){try{OUTN=await TAURI.invoke('sync_outputs')}catch(e){}renderOutP()}setTimeout(run,3000)};
+  const run=async()=>{try{if(LS.get('wcAutoOut',true)){try{OUTN=await TAURI.invoke('sync_outputs');window.__outErr=''}catch(e){window.__outErr=String(e&&e.message||e);console.warn('sync_outputs',e)}renderOutP()}}catch{}setTimeout(run,3000)};
   setTimeout(run,1500);
 }
 /* ----- Cast : Chromecast / TV / navigateur ----- */
